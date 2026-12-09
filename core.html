@@ -1180,6 +1180,12 @@
   .ya-table td.ya-evo .action-pill{padding:2px 5px; font-size:10.5px;}
   .ya-table tr.ya-total td{background:#eaf3f1; border-top:2px solid var(--teal); border-bottom:2px solid var(--teal);}
   .ya-table tr.ya-total td.ya-name{background:#eaf3f1; color:var(--teal); font-weight:800;}
+  #comparaisonTable td.cmp-tip{cursor:help;}
+  #cmpBulle{display:none; position:fixed; z-index:9999; min-width:210px; max-width:300px; background:#fff; border:1px solid var(--line); border-radius:10px; box-shadow:0 8px 24px rgba(27,36,48,.18); padding:8px 10px; font-size:12.5px; pointer-events:none;}
+  .cmp-bulle-t{font-weight:800; margin-bottom:5px; padding-bottom:4px; border-bottom:1px solid var(--line);}
+  .cmp-bulle-t.red{color:var(--red);} .cmp-bulle-t.orange{color:var(--orange);}
+  .cmp-bulle-l{display:flex; justify-content:space-between; gap:14px; padding:2px 0;}
+  .cmp-bulle-l b{font-weight:800;}
   #comparaisonTable thead th{cursor:pointer;}
   #comparaisonTable thead th:hover{color:var(--ink);}
 
@@ -3048,7 +3054,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             '<strong>Taux de polyvalence :</strong> le même calcul que le « Taux de polyvalence global » de l\'onglet Postes &amp; Polyvalence. Pour chaque poste Production et Service, on prend la part des équipiers formés, puis on fait la moyenne. Les postes « Autres » (ouverture, fermeture, plonge…) n\'y entrent pas.',
             '<strong>Effectif total</strong> = équipiers + équipe de gestion. <strong>Formations en retard</strong> et <strong>Échéance &lt; 30 j</strong> comptent les personnes (équipiers et gestion) dont la formation la plus urgente est en retard ou à échéance sous 30 jours.',
             'Clique sur l\'en-tête d\'une colonne pour trier les restaurants (par exemple par nombre de formations en retard).',
-            '<strong>Année sur année</strong> (en bas de l\'onglet) : pour chaque restaurant, la polyvalence, les formateurs et RZ certifiés dans l\'année et le coût de la formation, l\'année précédente à côté de l\'année en cours, avec l\'évolution. La polyvalence est enregistrée automatiquement chaque mois à partir de maintenant : la comparaison avec l\'année précédente se remplit au fil du temps.',
+            'En passant la souris sur un chiffre des colonnes <strong>En retard</strong> ou <strong>Échéance &lt; 30 j</strong>, une bulle affiche le détail par formation (Suivi à 4 semaines, MTSRI, Culture Service…). <strong>Année sur année</strong> (en bas de l\'onglet) : pour chaque restaurant, la polyvalence, les formateurs et RZ certifiés dans l\'année et le coût de la formation, l\'année précédente à côté de l\'année en cours, avec l\'évolution. La polyvalence est enregistrée automatiquement chaque mois à partir de maintenant : la comparaison avec l\'année précédente se remplit au fil du temps.',
             'Pour agir sur un restaurant, choisis-le dans le sélecteur en haut de la page.',
           ]));
       }
@@ -5058,7 +5064,17 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const mgrR = managers.filter(e => e.restaurant === r);
     const all = empR.concat(mgrR);
     let red = 0, orange = 0, green = 0;
+    // Détail par formation (pour la bulle au survol) : combien de personnes sont en retard / sous 30 jours sur chacune.
+    const detail = {};
+    const libelles = {};
+    TRAININGS_EQUIPIERS.concat(TRAININGS_GESTION).forEach(t => { libelles[t.key] = t.label; });
     all.forEach(e => {
+      Object.keys(e.statuses || {}).forEach(k => {
+        const lv = e.statuses[k] && e.statuses[k].level;
+        if(lv !== 'red' && lv !== 'orange') return;
+        const d = detail[k] || (detail[k] = { label: libelles[k] || k, red: 0, orange: 0 });
+        d[lv]++;
+      });
       if(e.worst === 'red') red++;
       else if(e.worst === 'orange') orange++;
       else green++; // 'green' ou 'gray' (rien de préoccupant) compté comme à jour
@@ -5085,7 +5101,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       ? coreIdx.reduce((sum,i) => sum + empR.filter(e => e.skills[i]).length / empR.length, 0) / coreIdx.length
       : 0;
 
-    return { restaurant: r, totalEmployees: empR.length, totalManagers: mgrR.length, total: all.length, red, orange, green, polyAvg, prodAvg, servAvg };
+    return { restaurant: r, totalEmployees: empR.length, totalManagers: mgrR.length, total: all.length, red, orange, green, polyAvg, prodAvg, servAvg, detail };
   }
 
   // ---- Comparatif d'une année sur l'autre (gérant) ----
@@ -5221,14 +5237,38 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <td>${r.total}</td>
         <td>${r.totalEmployees}</td>
         <td>${r.totalManagers}</td>
-        <td class="${r.red > 0 ? 'comparaison-bad' : ''}">${r.red}</td>
-        <td class="${r.orange > 0 ? 'comparaison-warn' : ''}">${r.orange}</td>
+        <td class="cmp-tip ${r.red > 0 ? 'comparaison-bad' : ''}" data-r="${r.restaurant}" data-lv="red">${r.red}</td>
+        <td class="cmp-tip ${r.orange > 0 ? 'comparaison-warn' : ''}" data-r="${r.restaurant}" data-lv="orange">${r.orange}</td>
         <td class="comparaison-ok">${r.green}</td>
         <td><b>${(r.polyAvg * 100).toFixed(1).replace('.', ',')}%</b></td>
       </tr>
     `).join('') + '</tbody>';
 
     table.innerHTML = thead + tbody;
+
+    // Bulle au survol des colonnes « en retard » et « échéance < 30 j » : détail par formation.
+    let bulle = document.getElementById('cmpBulle');
+    if(!bulle){ bulle = document.createElement('div'); bulle.id = 'cmpBulle'; document.body.appendChild(bulle); }
+    const cacher = () => { bulle.style.display = 'none'; };
+    table.querySelectorAll('td.cmp-tip').forEach(td => {
+      td.addEventListener('mouseenter', () => {
+        const r = rows.find(x => x.restaurant === td.dataset.r);
+        if(!r) return;
+        const lv = td.dataset.lv;
+        const lignes = Object.keys(r.detail).map(k => r.detail[k]).filter(d => d[lv] > 0).sort((a, b) => b[lv] - a[lv]);
+        const titre = lv === 'red' ? 'En retard' : 'Échéance sous 30 jours';
+        bulle.innerHTML = `<div class="cmp-bulle-t ${lv}">${r.restaurant} · ${titre}</div>` + (lignes.length
+          ? lignes.map(d => `<div class="cmp-bulle-l"><span>${d.label}</span><b>${d[lv]}</b></div>`).join('')
+          : '<div class="cmp-bulle-l"><span>Rien à signaler</span></div>');
+        bulle.style.display = 'block';
+        const b = td.getBoundingClientRect(), w = bulle.offsetWidth, h = bulle.offsetHeight;
+        let x = b.left + b.width / 2 - w / 2; x = Math.max(8, Math.min(x, window.innerWidth - w - 8));
+        let y = b.top - h - 8; if(y < 8) y = b.bottom + 8;
+        bulle.style.left = x + 'px'; bulle.style.top = y + 'px';
+      });
+      td.addEventListener('mouseleave', cacher);
+    });
+    table.addEventListener('mouseleave', cacher);
 
     table.querySelectorAll('thead th').forEach(th => {
       th.addEventListener('click', () => {
