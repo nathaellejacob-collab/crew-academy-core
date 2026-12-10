@@ -1764,6 +1764,8 @@
     <div id="rzWrapPoste" style="display:none;"></div>
     <h4 class="rz-block-title">RZ en période probatoire <span id="rzProbCount"></span></h4>
     <div id="rzWrapProb"></div>
+    <h4 class="rz-block-title" id="rzCertTitle" style="display:none;">RZ certifiés <span id="rzCertCount"></span></h4>
+    <div id="rzWrapCertifies"></div>
   </div>
 </section>
 
@@ -6558,13 +6560,26 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const btn = (isGerant && pret && (!l.slot || l.slot === 'c1')) ? `<div style="margin-top:6px;"><button type="button" class="rz-certifier-btn" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;" data-nom="${rzEsc(r.nom)}" title="Les 2 certifications sont faites : passer ce RZ en poste">🎓 Certifier RZ</button></div>` : '';
       const premiere = !rzDeja.has(r.nom); rzDeja.add(r.nom);
       const retirer = premiere ? `<div style="margin-top:6px;"><button type="button" class="rz-delete-btn" data-nom="${rzEsc(r.nom)}" title="Retirer ce RZ du suivi (ajouté par erreur)" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;padding:0;">🗑️ Retirer ce RZ</button></div>` : '';
-      return `<td><b>${displayName(r.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(r)}</div>${extra || ''}${btn}${retirer}</td>`;
+      // Date de certification RZ : celle du clic sur « Certifier RZ » ; pour les anciens RZ « en poste », la date de leur dernière certification.
+      const dCert = r.type === 'en_poste' ? (r.certifieLe || [r.c3Date, r.c2Date, r.c1Date].filter(Boolean).sort().pop() || '') : '';
+      const pastille = r.type === 'en_poste' ? `<div style="margin-top:4px;"><span class="action-pill green">🎓 Certifié RZ${dCert ? ' le ' + rzFrD(dCert) : ''}</span></div>` : '';
+      return `<td><b>${displayName(r.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(r)}</div>${pastille}${extra || ''}${btn}${retirer}</td>`;
     };
 
     // ---- Tableau 1 : RZ en poste ----
     const posteN = rzRecords.filter(r => r.type === 'en_poste').length, probN = rzRecords.length - posteN;
     document.getElementById('rzPosteCount').textContent = posteN ? '(' + posteN + ')' : '';
     document.getElementById('rzProbCount').textContent = probN ? '(' + probN + ')' : '';
+    // ---- RZ certifiés (passés « en poste ») : date de certification + retour possible en probatoire en cas d'erreur ----
+    const certifies = rzRecords.filter(r => r.type === 'en_poste').slice().sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+    document.getElementById('rzCertTitle').style.display = certifies.length ? '' : 'none';
+    document.getElementById('rzCertCount').textContent = certifies.length ? '(' + certifies.length + ')' : '';
+    document.getElementById('rzWrapCertifies').innerHTML = !certifies.length ? '' : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
+      <th>Responsable de zone</th><th data-tip="Date à laquelle le RZ a été certifié (clic sur « Certifier RZ »)">Certifié RZ le</th><th>Moyenne probatoire</th><th></th></tr></thead><tbody>
+      ${certifies.map(r => { const d = r.certifieLe || [r.c3Date, r.c2Date, r.c1Date].filter(Boolean).sort().pop() || ''; const m = rzStatutProb(r).m;
+        return `<tr><td><b>${displayName(r.nom)}</b> <span class="action-pill green">🎓 RZ</span></td><td>${d ? rzFrD(d) : '—'}</td><td>${m === null ? '—' : rzFmtPct(m)}</td>
+        <td><button type="button" class="rz-unrz-btn" data-nom="${rzEsc(r.nom)}" title="Remettre ce RZ en période probatoire (certifié par erreur)" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;">↩️ Remettre en probatoire</button></td></tr>`; }).join('')}
+      </tbody></table></div>`;
     const lp = all.filter(l => l.poste && filtre(l));
     rzWrapPoste.innerHTML = !lp.length ? vide(true) : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
           <th>Responsable de zone</th><th>Certification</th><th data-tip="Date limite pour réaliser la certification">Échéance</th>
@@ -6614,6 +6629,12 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       btn.addEventListener('click', async () => {
         if(!window.confirm('Retirer ' + displayName(btn.dataset.nom) + ' du suivi de certification RZ ?\n\nSes dates, ses % et ses grilles seront supprimés. Cette action est définitive.')) return;
         await rzAppel({sheet:'delete_certification_rz', nom: btn.dataset.nom});
+      });
+    });
+    document.getElementById('rzTab').querySelectorAll('.rz-unrz-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if(!window.confirm('Remettre ' + displayName(btn.dataset.nom) + ' en période probatoire ?\n\nIl ne sera plus « RZ certifié » et reviendra dans le tableau de la période probatoire.')) return;
+        await rzAppel({sheet:'update_certification_rz', nom: btn.dataset.nom, champs: {type: 'probatoire'}});
       });
     });
     document.getElementById('rzTab').querySelectorAll('.rz-reset-btn').forEach(btn => {
@@ -7754,6 +7775,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   async function initRzTab(){
     rzWrapProb.innerHTML = '<p style="color:var(--ink-soft);font-size:13px;">Chargement…</p>';
     rzWrapPoste.innerHTML = '';
+    document.getElementById('rzWrapCertifies').innerHTML = ''; document.getElementById('rzCertTitle').style.display = 'none';
     try{
       // Les deux demandes partent ensemble (au lieu de l'une après l'autre) : l'onglet s'ouvre plus vite.
       const pGrille = fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(authBody({ sheet:'get_grille_rz', targetRestaurant: currentRestaurant })) }).then(r => r.json()).catch(() => null);
