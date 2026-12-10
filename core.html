@@ -2984,10 +2984,12 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               'Renseigne la date de chaque étape dans la ligne du formateur : choisis-la puis clique sur « Enregistrer » ou appuie sur Entrée.',
               'Une date à venir est affichée comme « <strong>prévue</strong> » et comptée comme réalisée une fois passée.',
               'La colonne <strong>Avancement</strong> indique la prochaine étape. Quand les 4 formations probatoires sont faites, le formateur passe en « Prêt pour la certification ».',
-              'Le <strong>🗑️</strong> retire un formateur du suivi (sa fiche est supprimée).',
+              'Sous le nom, <strong>🗑️ Retirer ce formateur</strong> le retire du suivi, après confirmation : à utiliser s\'il a été ajouté par erreur. Sa fiche et ses évaluations sont supprimées.',
             ])
             + sub('Formateur déjà en poste avant le site')
             + para('Pour un formateur devenu formateur avant la création du site, coche la case <strong>« Certifié avant la création du site »</strong> dans la colonne « Certifié le » (ajoute-le d\'abord au suivi si besoin) : pas de date à inventer. Il compte comme certifié, apparaît dans le tableau des évaluations avec toutes ses évaluations de l\'année, et tu peux décocher la case à tout moment.')
+            + sub('Formateur devenu RZ')
+            + para('Quand le gérant certifie un RZ (onglet « Certification RZ »), ce RZ reste dans le suivi avec la pastille <strong>« 🎓 RZ certifié · retiré le 1er février … »</strong>. Il quitte la liste le <strong>1er février de l\'année suivante</strong> : les évaluations d\'une année se font en janvier de l\'année d\'après, tu as donc tout le mois de janvier pour faire la sienne.')
             + sub('Tableau des évaluations')
             + para('Sous le suivi, le tableau des évaluations ne montre que les <strong>formateurs certifiés</strong>. Seul le <strong>trimestre en cours à la date de certification</strong>, et les suivants, sont dus ; les trimestres précédents sont écartés (ce n\'est pas un oubli).')
             + list([
@@ -2997,13 +2999,20 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               '<strong>Certifié d\'octobre à décembre</strong> : T4 et annuel.',
             ])
             + para('Le bilan de juillet est dû tant que T1 ou T2 l\'est ; l\'évaluation annuelle, tant qu\'un trimestre l\'est. Un schéma mois par mois se déplie au-dessus du tableau (« ℹ️ Quelles évaluations sont dues… »).')
-            + tip('Comme le reste du site, seules l\'année en cours et l\'année précédente sont conservées : une fiche dont toutes les dates sont plus anciennes est supprimée automatiquement. Les actions sont notées dans le journal d\'activité, sous « Certification formateurs ».'));
+            + list([
+              '<strong>Année</strong> : le tableau s\'ouvre sur l\'année en cours, et sur <strong>l\'année précédente en janvier</strong>, puisque c\'est le mois où l\'on évalue l\'année écoulée. Les évaluations plus anciennes sont dans « 🗄️ Voir les archives » (lecture seule).',
+              '<strong>Trier par</strong> : « Date » classe toutes les évaluations par échéance, quel que soit le formateur ; « Personne » les regroupe par formateur.',
+              '<strong>Date prévue</strong> : note le jour où tu comptes faire l\'évaluation. Le filtre « Reste à faire / Déjà réalisées / Tout » aide à s\'y retrouver.',
+              '<strong>📝 Grille</strong> remplit l\'évaluation, <strong>👁️ Consulter</strong> la relit, et <strong>🗑️ Effacer</strong> la supprime pour la refaire (la date prévue est conservée). Un RZ certifié n\'apparaît plus dans les années suivant celle de sa certification.',
+            ])
+            + tip('Comme le reste du site, seules l\'année en cours et l\'année précédente sont conservées : une fiche de suivi dont toutes les dates sont plus anciennes est supprimée automatiquement (les évaluations, elles, passent aux archives). Les actions sont notées dans le journal d\'activité, sous « Certification formateurs ».'));
 
       if(accesCertifRZ) section('certification-rz', '🧭', 'var(--teal)', 'Certification RZ', 'Suivi des responsables de zone en période probatoire',
           para('Le suivi de la certification de chaque responsable de zone (RZ). Le menu <strong>Certification</strong> se déroule au clic et propose « Certification formateurs » et « Certification RZ ».')
             + sub('Ce que contient l\'onglet')
             + list([
-              '<strong>Période probatoire</strong> : 2 certifications (date + % obtenu). La <strong>moyenne</strong> des % est calculée automatiquement ; elle passe au vert à partir de 80 %.',
+              '<strong>Période probatoire</strong> : 2 certifications (date prévue, statut, % obtenu). La <strong>moyenne</strong> des % est calculée automatiquement ; elle passe au vert à partir de 80 %.',
+              '<strong>RZ certifiés</strong> : un tableau en dessous liste les RZ passés en poste, avec leur <strong>date de certification</strong> et leur moyenne probatoire.',
             ])
             + sub('Utiliser l\'onglet')
             + steps([
@@ -3011,8 +3020,15 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               'Renseigne les dates (période probatoire, vu par le superviseur, prêt à être certifié, dates de certification) et les % : saisis-les puis clique sur « Enregistrer » ou appuie sur Entrée : rien n\'est enregistré avant.',
               'Clique <strong>📝 Grille</strong> sur une certification : réponds ligne par ligne (Validé / En cours / Non acquis / Non évalué). Le % de chaque rubrique et le résultat se calculent tout seuls.',
               'Clique <strong>Enregistrer</strong> : la date, le % et l\'évaluateur sont reportés dans le suivi. Tu peux rouvrir la grille plus tard pour la corriger.',
-              'Le menu « Statut » d\'une ligne fait passer un RZ de « Probatoire » à « En poste » une fois certifié : il quitte alors ce tableau et est compté dans « RZ passés en poste ». Le <strong>🗑️</strong> retire un RZ du suivi.',
+              'Quand les 2 certifications sont faites (date et %), le gérant voit sous le nom du RZ le bouton <strong>🎓 Certifier RZ</strong>. Après confirmation, le RZ passe en poste : <strong>la date du jour devient sa date de certification</strong>, il quitte le tableau probatoire pour « RZ certifiés » et est compté dans « RZ passés en poste ». Aucune certification n\'est automatique, même à 80 % : c\'est toi qui décides.',
             ])
+            + sub('Corriger une erreur')
+            + list([
+              '<strong>🗑️ Effacer</strong> (sous « Consulter ») efface une certification déjà remplie, pour la refaire avec une nouvelle grille.',
+              '<strong>🗑️ Retirer ce RZ</strong> (sous le nom) retire un RZ ajouté par erreur : ses dates, % et grilles sont supprimés, définitivement.',
+              '<strong>↩️ Remettre en probatoire</strong> (tableau « RZ certifiés ») annule une certification faite par erreur : le RZ revient dans le tableau probatoire et sa date de certification est effacée.',
+            ])
+            + tip('Un RZ certifié reste visible dans « Certification formateurs » jusqu\'au 1er février de l\'année suivante, pour que ses évaluations de janvier puissent se faire.')
             + tip('Comme le reste du site, seules l\'année en cours et l\'année précédente sont conservées. Les RZ, les Managers et les formateurs n\'ont pas accès à cet onglet.'));
 
       // ----- 6. Alternant -----
