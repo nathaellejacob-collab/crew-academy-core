@@ -3043,7 +3043,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             ])
             + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
             + list([
-              'Le même résumé est aussi en haut de la fenêtre de chaque évaluation (trimestre, bilan, annuelle), dans « 📝 Feedbacks des managers sur cette période ».',
+              'Le même résumé est aussi en haut de l\'évaluation annuelle, dans « 📝 Feedbacks des managers sur cette période ».',
               'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Le bouton « ↳ Reprendre » le copie dans le commentaire de la ligne (ou dans « Actions à mener » pour le bilan) : rien ne se remplit tout seul, c\'est toi qui décides.',
               'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
             ])
@@ -7465,7 +7465,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const ec = FM_COLS.filter(c => fmNA(rc, c.k)).map(c => court[c.k]);
         if(ec.length) body = '<p class="certif-sub" style="margin:0 0 10px;">ℹ️ Certifié le ' + certifDateLibelle(rc.certifie) + ' : ' + ec.join(', ') + ' ne concerne' + (ec.length > 1 ? 'nt' : '') + ' pas ce formateur en ' + fmAnnee + '.</p>' + body;
       } }
-    body = '<details open style="margin:0 0 12px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--teal);">📝 Feedbacks des managers sur cette période</summary>' + fbResumeHtml(g.nom, fmAnnee, per, true) + '</details>' + body;
+    // Trimestre et bilan : les feedbacks sont affichés en rouge sous chaque ligne de la grille ; le résumé complet ne sert que pour l'évaluation annuelle.
+    if(per === 'annuel') body = '<details open style="margin:0 0 12px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--teal);">📝 Feedbacks des managers sur cette période</summary>' + fbResumeHtml(g.nom, fmAnnee, per, true) + '</details>' + body;
     body += `<div class="rz-total" id="fmTotal"></div><div class="modal-error" id="fmError" style="display:none;"></div>
       <div class="modal-actions"><button type="button" id="fmCancel" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);">${ro ? 'Fermer' : 'Annuler'}</button><button type="button" id="fmPdf" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">📄 Exporter en PDF</button><button type="button" id="fmCsv" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">⬇️ Excel</button>${ro ? '<button type="button" id="fmEdit" style="background:var(--navy);border:none;color:#fff;">✏️ Modifier</button>' : '<button type="button" id="fmSave" style="background:var(--navy);border:none;color:#fff;">Enregistrer</button>'}</div>`;
     document.getElementById('rzGridContent').innerHTML = body;
