@@ -7481,7 +7481,13 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const inp = M.querySelector(sel); if(!inp) return;
       const v = (inp.value ? inp.value + ' ; ' : '') + b.dataset.txt; inp.value = v.slice(0, 300);
       rep[(b.dataset.cible === 'am' ? 'am' : 'c') + b.dataset.cle] = inp.value;
-      const dt = b.closest('details'); if(dt){ dt.open = false; const sm = dt.querySelector('summary'); if(sm && !sm.dataset.ok){ sm.dataset.ok = '1'; sm.textContent = '✓ Repris · ' + sm.textContent.replace('📝 ', ''); } }
+      const dt = b.closest('details'); if(dt){ dt.open = false; const sm = dt.querySelector('summary'); if(sm && !sm.dataset.ok){ sm.dataset.ok = '1'; sm.dataset.orig = sm.textContent; sm.textContent = '✓ Repris · ' + sm.textContent.replace('📝 ', ''); } }
+    }));
+    // Si le texte repris est effacé du commentaire, la pastille redevient « N feedbacks » et on peut le reprendre à nouveau.
+    M.querySelectorAll('.rz-line-com').forEach(i => i.addEventListener('input', () => {
+      const h = i.closest('.rz-line') && i.closest('.rz-line').nextElementSibling; if(!h || !h.classList.contains('fb-hint')) return;
+      const sm = h.querySelector('summary'), b = h.querySelector('.fb-reprise');
+      if(sm && sm.dataset.ok && (!b || !i.value.includes(b.dataset.txt.slice(0, 30)))){ sm.textContent = sm.dataset.orig; delete sm.dataset.ok; }
     }));
     M.querySelectorAll('.rz-axe-com').forEach(i => i.addEventListener('input', () => { rep['cs' + i.dataset.cs] = i.value; }));
     M.querySelectorAll('.rz-line-com[data-c]').forEach(i => i.addEventListener('input', () => { rep['c' + i.dataset.c] = i.value; }));
