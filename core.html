@@ -458,6 +458,9 @@
   .fb-resume{margin:0 16px 12px; padding:12px 14px; border-radius:12px; background:var(--teal-bg); border:1px solid var(--teal-line); font-size:13px; line-height:1.55;}
   .fb-resume h5{margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--navy);} .fb-resume h5:first-child{margin-top:0;}
   #fbPanel .fb-card{margin-bottom:0;}
+  .fb-hint{margin:-2px 14px 6px 24px; padding:6px 10px; background:#fff6f4; border-left:3px solid #d9261c; border-radius:0 8px 8px 0; font-size:12px; color:var(--ink-soft); display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;}
+  .fb-hint span{display:block;} .fb-hint i{font-style:normal; font-weight:700;}
+  .fb-reprise{font:inherit; font-size:11.5px; font-weight:700; border:1px solid #d9261c; color:#d9261c; background:#fff; border-radius:999px; padding:3px 10px; cursor:pointer;}
   .fb-resume ul{margin:2px 0 2px 18px; padding:0;} .fb-resume .fb-g{margin-left:10px;} .fb-resume .fb-g i{font-size:12px; font-weight:700; color:var(--ink-soft);}
   .fb-late{color:var(--red); font-weight:800;}
   .fb-item{border-top:1px solid var(--line);} .fb-item > summary{cursor:pointer; padding:10px 16px; font-size:13px; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline;}
@@ -3040,7 +3043,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             ])
             + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
             + list([
-              'Le même résumé est aussi disponible dans la fenêtre de chaque évaluation (trimestre, bilan, annuelle), dans « 📝 Feedbacks des managers sur cette période ».',
+              'Le même résumé est aussi en haut de la fenêtre de chaque évaluation (trimestre, bilan, annuelle), dans « 📝 Feedbacks des managers sur cette période ».',
+              'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Le bouton « ↳ Reprendre » le copie dans le commentaire de la ligne (ou dans « Actions à mener » pour le bilan) : rien ne se remplit tout seul, c\'est toi qui décides.',
               'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
             ])
             + sub('Utiliser l\'onglet')
@@ -6568,6 +6572,18 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       crit: FB_CRIT.map((c, i) => { const items = L.filter(f => f.obs[i] && f.obs[i].n && f.obs[i].n !== 'o').map(f => ({ d: f.quand, t: f.obs[i].t, n: f.obs[i].n, par: f.par }));
         return { titre: c[0], items, p: items.filter(x => x.n === 'p').length, ng: items.filter(x => x.n === 'n').length, no: L.filter(f => f.obs[i] && f.obs[i].n === 'o').length }; }).filter(c => c.items.length || c.no) };
   }
+  // Lien entre les lignes d'une grille d'évaluation et les 7 critères de la fiche feedback (par mots-clés, car la grille est modifiable).
+  const FB_LIEN = [[1, /respect des proc[eé]dures/i], [2, /s[eé]curit[eé] alimentaire|propret|nettoyage/i], [6, /culture|comptoir|prise de commande/i], [4, /fe+a?d?back/i], [5, /communi|reconnaissance/i], [3, /initiative|suivis?|formations?/i], [0, /coach|motive|leadership|dynamisme|stress|inatt?endu/i]];
+  function fbCritDe(texte){ const m = FB_LIEN.find(x => x[1].test(texte)); return m ? m[0] : -1; }
+  function fbHint(nom, annee, per, texte, cible, cle, ro){
+    const ci = fbCritDe(texte); if(ci < 0) return '';
+    const r = fbResumeDe(nom, annee, per); if(!r) return '';
+    const c = r.crit.find(x => x.titre === FB_CRIT[ci][0]); if(!c) return '';
+    const it = c.items.filter(x => x.t); if(!it.length) return '';
+    const lab = x => x.n === 'p' ? 'Positif' : 'À améliorer';
+    const prise = cible === 'am' ? it.filter(x => x.n === 'n').map(x => x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ') : it.map(x => lab(x) + ' : ' + x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ');
+    return `<div class="fb-hint"><div>📝 ${it.map(x => `<span><b>${fbFrDate(x.d)}</b> · <i>${lab(x)}</i> : ${fbNl(x.t)}</span>`).join('')}</div>${!ro && prise ? `<button type="button" class="fb-reprise" data-cible="${cible}" data-cle="${cle}" data-txt="${fbEsc(prise)}">↳ Reprendre dans ${cible === 'am' ? '« Actions à mener »' : 'le commentaire'}</button>` : ''}</div>`;
+  }
   function fbResumeTexte(nom, annee, per){
     const r = fbResumeDe(nom, annee, per); if(!r) return '';
     const l = [];
@@ -7413,7 +7429,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         ${form.sections.map((s, si) => `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4><span class="action-pill gray" id="fmSecPct${si}">—</span></div>
           ${s.lignes.map((l, li) => `<div class="rz-line"><div class="rz-line-txt">${rzEsc(l.t)} <span class="rz-coef">${rzNumFmt(l.c)} pt${l.c > 1 ? 's' : ''}</span></div><div class="rz-opts">
             ${FM_OPTS.map(([val, lab]) => `<label class="rz-opt rz-opt-${val === 'PARTIELLEMENT' ? 'E' : val}"><input type="radio" name="fm_${si}_${li}" value="${val}" data-k="${si}-${li}"${rep[si + '-' + li] === val ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${lab}</span></label>`).join('')}
-          </div><input type="text" class="rz-line-com" data-c="${si}-${li}" value="${rzEsc(rep['c' + si + '-' + li] || '')}" maxlength="300" placeholder="Commentaire"${ro ? ' disabled' : ''}></div>`).join('')}
+          </div><input type="text" class="rz-line-com" data-c="${si}-${li}" value="${rzEsc(rep['c' + si + '-' + li] || '')}" maxlength="300" placeholder="Commentaire"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, l.t, 'c', si + '-' + li, ro)}`).join('')}
           <div class="rz-axe-wrap"><input type="text" class="rz-axe-com" data-cs="${si}" value="${rzEsc(rep['cs' + si] || '')}" maxlength="500" placeholder="Commentaire sur cet axe"${ro ? ' disabled' : ''}></div></div>`).join('')}
         <label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Commentaires et engagement du collaborateur${fmTa('fmCom', g.ev && g.ev.commentaire, '', ro, 3)}</label>`;
     } else if(per === 'bilan'){
@@ -7424,7 +7440,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           const vals = ligs.filter(x => x.pc !== null), moy = vals.length ? vals.reduce((a, x) => a + x.pc, 0) / vals.length : null;
           return `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4><span class="action-pill ${fmCls(moy, form)}">${rzFmtPct(moy)}</span></div>
             ${ligs.map(x => `<div class="rz-line"><div class="rz-line-txt">${rzEsc(x.l.t)}</div><span class="action-pill ${fmCls(x.pc, form)}">${rzFmtPct(x.pc)}</span>
-              <input type="text" class="rz-line-com" data-am="${si}-${x.li}" value="${rzEsc(rep['am' + si + '-' + x.li] || '')}" maxlength="300" placeholder="Actions à mener"${ro ? ' disabled' : ''}></div>`).join('')}</div>`; }).join('')}
+              <input type="text" class="rz-line-com" data-am="${si}-${x.li}" value="${rzEsc(rep['am' + si + '-' + x.li] || '')}" maxlength="300" placeholder="Actions à mener"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, x.l.t, 'am', si + '-' + x.li, ro)}`).join('')}</div>`; }).join('')}
         <label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Commentaires et engagement du collaborateur${fmTa('fmCom', g.ev && g.ev.commentaire, '', ro, 3)}</label>`;
     } else {
       const c = fmCumul(g.nom, ['t1', 't2', 't3', 't4']);
@@ -7449,13 +7465,19 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const ec = FM_COLS.filter(c => fmNA(rc, c.k)).map(c => court[c.k]);
         if(ec.length) body = '<p class="certif-sub" style="margin:0 0 10px;">ℹ️ Certifié le ' + certifDateLibelle(rc.certifie) + ' : ' + ec.join(', ') + ' ne concerne' + (ec.length > 1 ? 'nt' : '') + ' pas ce formateur en ' + fmAnnee + '.</p>' + body;
       } }
-    body = '<details style="margin:0 0 12px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--teal);">📝 Feedbacks des managers sur cette période</summary>' + fbResumeHtml(g.nom, fmAnnee, per, true) + '</details>' + body;
+    body = '<details open style="margin:0 0 12px;"><summary style="cursor:pointer;font-size:12.5px;font-weight:700;color:var(--teal);">📝 Feedbacks des managers sur cette période</summary>' + fbResumeHtml(g.nom, fmAnnee, per, true) + '</details>' + body;
     body += `<div class="rz-total" id="fmTotal"></div><div class="modal-error" id="fmError" style="display:none;"></div>
       <div class="modal-actions"><button type="button" id="fmCancel" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);">${ro ? 'Fermer' : 'Annuler'}</button><button type="button" id="fmPdf" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">📄 Exporter en PDF</button><button type="button" id="fmCsv" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">⬇️ Excel</button>${ro ? '<button type="button" id="fmEdit" style="background:var(--navy);border:none;color:#fff;">✏️ Modifier</button>' : '<button type="button" id="fmSave" style="background:var(--navy);border:none;color:#fff;">Enregistrer</button>'}</div>`;
     document.getElementById('rzGridContent').innerHTML = body;
     const M = rzGridModal;
     M.querySelectorAll('input[type=radio][data-k]').forEach(r => r.addEventListener('change', () => { rep[r.dataset.k] = r.value; fmRefresh(); }));
     M.querySelectorAll('input[type=radio][data-ap]').forEach(r => r.addEventListener('change', () => { rep['ap' + r.dataset.ap] = r.value; }));
+    M.querySelectorAll('.fb-reprise').forEach(b => b.addEventListener('click', () => {
+      const sel = b.dataset.cible === 'am' ? '.rz-line-com[data-am="' + b.dataset.cle + '"]' : '.rz-line-com[data-c="' + b.dataset.cle + '"]';
+      const inp = M.querySelector(sel); if(!inp) return;
+      const v = (inp.value ? inp.value + ' ; ' : '') + b.dataset.txt; inp.value = v.slice(0, 300);
+      rep[(b.dataset.cible === 'am' ? 'am' : 'c') + b.dataset.cle] = inp.value; b.textContent = '✓ Repris';
+    }));
     M.querySelectorAll('.rz-axe-com').forEach(i => i.addEventListener('input', () => { rep['cs' + i.dataset.cs] = i.value; }));
     M.querySelectorAll('.rz-line-com[data-c]').forEach(i => i.addEventListener('input', () => { rep['c' + i.dataset.c] = i.value; }));
     M.querySelectorAll('.rz-line-com[data-am]').forEach(i => i.addEventListener('input', () => { rep['am' + i.dataset.am] = i.value; }));
