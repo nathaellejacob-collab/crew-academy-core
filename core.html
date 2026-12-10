@@ -458,7 +458,10 @@
   .fb-resume{margin:0 16px 12px; padding:12px 14px; border-radius:12px; background:var(--teal-bg); border:1px solid var(--teal-line); font-size:13px; line-height:1.55;}
   .fb-resume h5{margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--navy);} .fb-resume h5:first-child{margin-top:0;}
   #fbPanel .fb-card{margin-bottom:0;}
-  .fb-hint{margin:-2px 14px 6px 24px; font-size:12px; color:var(--ink-soft);}
+  .fb-hint{margin:8px 14px 10px 24px; font-size:12px; color:var(--ink-soft);}
+  .fb-suivi{margin:8px 16px 0; font-size:12.5px;} .fb-suivi summary{cursor:pointer; font-weight:700; color:var(--ink-soft);}
+  .fb-suivi-in{margin-top:6px; display:grid; gap:10px;} .fb-suivi-in > div > div{margin-top:4px; display:flex; flex-wrap:wrap; gap:6px;}
+  .fb-cpt{border:1px solid var(--line); background:#fff; border-radius:999px; padding:2px 10px; font-size:12px;} .fb-cpt b{margin-left:3px;} .fb-cpt0{border-color:#d9261c; color:#d9261c; background:#fff6f4;}
   .fb-hint summary{display:inline-block; cursor:pointer; list-style:none; padding:2px 10px; border:1px solid #d9261c; color:#d9261c; background:#fff6f4; border-radius:999px; font-size:11.5px; font-weight:700;}
   .fb-hint summary::-webkit-details-marker{display:none;}
   .fb-hint-in{margin-top:6px; padding:6px 10px; background:#fff6f4; border-left:3px solid #d9261c; border-radius:0 8px 8px 0; display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;}
@@ -1780,6 +1783,7 @@
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année : <select id="fbAn" class="fb-in" style="width:auto;display:inline-block;padding:5px 8px;"></select></label>
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Période : <select id="fbPer" class="fb-in" style="width:auto;display:inline-block;padding:5px 8px;"></select></label>
         <span class="fb-tools" id="fbTools"></span></div>
+      <div id="fbSuivi"></div>
       <div id="fbResume"></div>
       <div id="fbList"></div>
     </div>
@@ -3042,7 +3046,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               'Complète <strong>Mon feedback au formateur</strong> : le constat du formateur, <strong>un point fort avec un fait</strong>, <strong>un axe d\'amélioration</strong> avec sa <strong>deadline</strong>. Il faut au moins un critère ou une de ces cases.',
               'Clique <strong>💾 Enregistrer le feedback</strong>.',
             ])
-            + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
+            + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan. Juste au-dessus, « <strong>📊 Suivi de la période</strong> » (à déplier) montre combien de feedbacks chaque formateur a reçus et chaque manager a donnés ; les formateurs sans aucun feedback sont en rouge.')
             + list([
               'Le même résumé est aussi en haut de l\'évaluation annuelle, dans « 📝 Feedbacks des managers sur cette période ».',
               'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Tu le lis en un clic, puis tu écris ton commentaire avec tes propres mots : rien ne se remplit tout seul.',
@@ -6625,6 +6629,17 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       catch(e){ window.prompt('Copie le résumé (Ctrl+C) :', t); }
       setTimeout(() => { if(cp.isConnected) cp.textContent = '📋 Copier le résumé'; }, 2500);
     });
+    // Suivi de la période : feedbacks reçus par formateur et donnés par manager (zéro mis en évidence).
+    { const pl = fbList.filter(f => fbDansPeriode(f, fbAn, fbPer));
+      const cptF = {}; (typeof certifRecords !== 'undefined' ? certifRecords : []).forEach(r => { cptF[r.nom] = 0; }); pl.forEach(f => { cptF[f.nom] = (cptF[f.nom] || 0) + 1; });
+      const cptM = {}; pl.forEach(f => { const k = f.par || ''; cptM[k] = (cptM[k] || 0) + 1; });
+      const pf = Object.keys(cptF).sort((a, b) => cptF[a] - cptF[b] || a.localeCompare(b, 'fr')), pm = Object.keys(cptM).sort((a, b) => cptM[b] - cptM[a] || a.localeCompare(b, 'fr'));
+      const zero = pf.filter(n => !cptF[n]).length;
+      const pill = (t, n) => `<span class="fb-cpt${n ? '' : ' fb-cpt0'}">${fbEsc(t)} <b>${n}</b></span>`;
+      document.getElementById('fbSuivi').innerHTML = pf.length || pm.length ? `<details class="fb-suivi"><summary>📊 Suivi de la période${zero ? ' · <span style="color:#d9261c;">' + zero + ' formateur' + (zero > 1 ? 's' : '') + ' sans feedback</span>' : ''}</summary>
+        <div class="fb-suivi-in"><div><b>Feedbacks reçus par formateur</b><div>${pf.length ? pf.map(n => pill(displayName(n), cptF[n])).join('') : '—'}</div></div>
+        <div><b>Feedbacks donnés par manager</b><div>${pm.length ? pm.map(k => pill(k ? displayName(k) : 'Gérant', cptM[k])).join('') : 'Aucun feedback sur cette période.'}</div></div></div></details>` : '';
+    }
     const rw = document.getElementById('fbResume');
     rw.innerHTML = fbFiltre ? fbResumeHtml(fbFiltre, fbAn, fbPer) : '';
     const lw = document.getElementById('fbList');
