@@ -6553,10 +6553,13 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const cRes = l => `<td>${l.fait ? `${l.date ? rzFrD(l.date) + ' · ' : ''}${l.pct !== null ? `<span class="action-pill ${rzCls(l.pct)}">${rzFmtPct(l.pct)}</span>` : ''}` : '—'}</td>`;
     const cBtns = l => { const nom = rzEsc(l.rec.nom); return `<td><div style="display:flex;flex-direction:column;align-items:center;gap:8px;"><button type="button" class="rz-grid-btn" data-nom="${nom}" data-slot="${l.slot}">📝 Grille</button>${l.pct !== null ? `<button type="button" class="rz-grid-btn rz-view-btn" data-nom="${nom}" data-slot="${l.slot}" data-view="1">👁️ Consulter</button><button type="button" class="rz-reset-btn" data-nom="${nom}" data-slot="${l.slot}" title="Effacer cette certification pour la refaire" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;">🗑️ Effacer</button>` : ''}</div></td>`; };
     const cls = l => l.statut === 'retard' ? 'rz-plan-row-late' : (l.fait ? 'rz-plan-row-done' : '');
+    const rzDeja = new Set();  // une seule poubelle « Retirer ce RZ » par RZ (sur sa 1re ligne)
     const cNom = (l, extra) => {
       const r = l.rec, pret = r.type === 'probatoire' && r.c1Date && r.c2Date && rzPct(r.c1Pct) !== null && rzPct(r.c2Pct) !== null;
       const btn = (isGerant && pret && (!l.slot || l.slot === 'c1')) ? `<div style="margin-top:6px;"><button type="button" class="rz-certifier-btn" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;" data-nom="${rzEsc(r.nom)}" title="Les 2 certifications sont faites : passer ce RZ en poste">🎓 Certifier RZ</button></div>` : '';
-      return `<td><b>${displayName(r.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(r)}</div>${extra || ''}${btn}</td>`;
+      const premiere = !rzDeja.has(r.nom); rzDeja.add(r.nom);
+      const retirer = premiere ? `<div style="margin-top:6px;"><button type="button" class="rz-delete-btn" data-nom="${rzEsc(r.nom)}" title="Retirer ce RZ du suivi (ajouté par erreur)" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;padding:0;">🗑️ Retirer ce RZ</button></div>` : '';
+      return `<td><b>${displayName(r.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(r)}</div>${extra || ''}${btn}${retirer}</td>`;
     };
 
     // ---- Tableau 1 : RZ en poste ----
@@ -6606,6 +6609,12 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const nom = btn.dataset.nom;
         if(!window.confirm('Certifier ' + displayName(nom) + ' comme RZ ?\n\nIl passe « RZ en poste ». Il restera dans les formateurs jusqu\'au 1er février de l\'année prochaine, pour que tu aies tout janvier pour faire son évaluation annuelle.')) return;
         await rzAppel({sheet:'update_certification_rz', nom, champs: {type: 'en_poste'}});
+      });
+    });
+    document.getElementById('rzTab').querySelectorAll('.rz-delete-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        if(!window.confirm('Retirer ' + displayName(btn.dataset.nom) + ' du suivi de certification RZ ?\n\nSes dates, ses % et ses grilles seront supprimés. Cette action est définitive.')) return;
+        await rzAppel({sheet:'delete_certification_rz', nom: btn.dataset.nom});
       });
     });
     document.getElementById('rzTab').querySelectorAll('.rz-reset-btn').forEach(btn => {
