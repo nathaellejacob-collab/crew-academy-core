@@ -6227,12 +6227,17 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     return {cls:'amber', libelle:'Période probatoire · ' + probFaites + '/' + CERTIF_PROB.length, sub:'formations réalisées' + (rec.certifie ? ' · certification prévue le ' + certifDateLibelle(rec.certifie) : ''), rang:1};
   }
 
+  // Un formateur certifié RZ par le gérant reste dans la liste jusqu'à la fin de l'année de sa certification, puis disparaît
+  // (ses évaluations de cette année-là restent consultables dans le tableau des évaluations).
+  function certifActifs(){ const now = new Date(); return certifRecords.filter(r => !(r.rzAnnee && now >= new Date(r.rzAnnee + 1, 1, 1))); }  // retiré le 1er février de l'année suivante : tout janvier pour faire son évaluation annuelle
+
   function renderCertifSummary(){
-    const sts = certifRecords.map(certifStatut);
+    const actifs = certifActifs();
+    const sts = actifs.map(certifStatut);
     const n = (cls) => sts.filter(x => x.cls === cls).length;
-    if(!certifRecords.length){ certifSummary.innerHTML = ''; return; }
+    if(!actifs.length){ certifSummary.innerHTML = ''; return; }
     certifSummary.innerHTML = `<div class="certif-kpis">
-      <div class="certif-kpi"><b>${certifRecords.length}</b>formateur${certifRecords.length > 1 ? 's' : ''} suivi${certifRecords.length > 1 ? 's' : ''}</div>
+      <div class="certif-kpi"><b>${actifs.length}</b>formateur${actifs.length > 1 ? 's' : ''} suivi${actifs.length > 1 ? 's' : ''}</div>
       ${(() => { const Y = new Date().getFullYear(); const nb = y => certifRecords.filter(r => r.certifie && certifPassee(r.certifie) && String(r.certifie).slice(0, 4) === String(y)).length; return `<div class="certif-kpi evo" title="Formateurs devenus certifiés dans l'année (date de certification dans l'année)"><b style="color:var(--teal);">${nb(Y)}</b>formateur${nb(Y) > 1 ? 's' : ''} certifié${nb(Y) > 1 ? 's' : ''} en ${Y}<span class="certif-sub" style="display:block;">${Y - 1} : ${nb(Y - 1)}</span></div>`; })()}
     </div>`;
   }
@@ -6245,14 +6250,14 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       ? "Le parcours de certification de chaque formateur, étape par étape. Renseigne la date de chaque étape : une date à venir est affichée comme « prévue », puis comptée comme réalisée une fois passée."
       : "Ton parcours de certification, étape par étape.";
     certifAddForm.style.display = edit ? 'flex' : 'none';
-    if(!certifRecords.length){
+    if(!certifActifs().length){
       certifTableWrap.innerHTML = '<p style="color:var(--ink-soft);font-size:13px;">' + (edit
         ? 'Aucun formateur dans le suivi pour l\'instant. Saisis un nom ci-dessus pour commencer.'
         : 'Ta fiche de certification n\'a pas encore été créée par ton Responsable formation.') + '</p>';
       return;
     }
     // ---- Suivi : une ligne par formateur, étapes alignées en colonnes, avec pastilles de statut ----
-    const sts = certifRecords.map(certifStatut);
+    const sts = certifActifs().map(certifStatut);
     const nbEnCours = sts.filter(x => x.cls !== 'green' && x.cls !== 'plum').length, nbPret = sts.filter(x => x.cls === 'plum').length, nbCert = sts.filter(x => x.cls === 'green').length;
     const pill = { aplanifier:['amber','À planifier'], planifie:['gray','Planifiée'], fait:['green','Réalisée'] };
     const statutDe = v => v ? (certifPassee(v) ? 'fait' : 'planifie') : 'aplanifier';
@@ -6260,14 +6265,14 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const v = (rec[key] || '').slice(0, 10), p = pill[statutDe(v)], safe = rec.nom.replace(/"/g, '&quot;');
       return `<td>${edit ? `<input type="date" class="certif-input" data-nom="${safe}" data-champ="${key}" value="${v}">` : (v ? `<div>${certifDateLibelle(v)}</div>` : '')}<div style="margin-top:4px;"><span class="action-pill ${p[0]}">${p[1]}</span></div></td>`;
     };
-    const visibles = certifRecords.slice().sort((a, b) => certifStatut(b).rang - certifStatut(a).rang || a.nom.localeCompare(b.nom, 'fr'))
+    const visibles = certifActifs().sort((a, b) => certifStatut(b).rang - certifStatut(a).rang || a.nom.localeCompare(b.nom, 'fr'))
       .filter(rec => { const c = certifStatut(rec).cls === 'green'; return certifFilter === 'all' || (certifFilter === 'done' ? c : !c); });
     const lignes = visibles.map(rec => {
       const st = certifStatut(rec), safe = rec.nom.replace(/"/g, '&quot;');
       const nProb = CERTIF_PROB.filter(k => certifPassee(rec[k])).length;
       const probCell = `<td>${CERTIF_PROB.map(k => { const v = (rec[k] || '').slice(0, 10); return edit ? `<input type="date" class="certif-input datetime" data-nom="${safe}" data-champ="${k}" value="${v}">` : `<div>${v ? certifDateLibelle(v) + (certifPassee(v) ? '' : ' <i class="certif-sub" style="display:inline;">(prévue)</i>') : '—'}</div>`; }).join('')}<div style="margin-top:2px;"><span class="action-pill ${nProb === 4 ? 'green' : (CERTIF_PROB.some(k => rec[k]) ? 'gray' : 'amber')}">${nProb} / 4 réalisées</span></div></td>`;
       return `<tr class="${st.cls === 'green' ? 'rz-plan-row-done' : ''}">
-        <td><b>${displayName(rec.nom)}</b><div style="margin-top:4px;"><span class="action-pill ${st.cls}">${st.libelle}</span></div>${st.sub ? `<span class="certif-sub">${st.sub}</span>` : ''}</td>
+        <td><b>${displayName(rec.nom)}</b><div style="margin-top:4px;"><span class="action-pill ${st.cls}">${st.libelle}</span></div>${st.sub ? `<span class="certif-sub">${st.sub}</span>` : ''}${rec.rzAnnee ? `<div style="margin-top:4px;"><span class="action-pill plum" title="Certifié RZ : il quittera cette liste le 1er février">🎓 RZ certifié · retiré le 1er février ${rec.rzAnnee + 1}</span></div>` : ''}</td>
         ${CERTIF_STEPS.map(stp => cellule(rec, stp.key)).join('')}
         ${probCell}
         ${(() => {
@@ -6548,7 +6553,11 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const cRes = l => `<td>${l.fait ? `${l.date ? rzFrD(l.date) + ' · ' : ''}${l.pct !== null ? `<span class="action-pill ${rzCls(l.pct)}">${rzFmtPct(l.pct)}</span>` : ''}` : '—'}</td>`;
     const cBtns = l => { const nom = rzEsc(l.rec.nom); return `<td><div style="display:flex;flex-direction:column;align-items:center;gap:8px;"><button type="button" class="rz-grid-btn" data-nom="${nom}" data-slot="${l.slot}">📝 Grille</button>${l.pct !== null ? `<button type="button" class="rz-grid-btn rz-view-btn" data-nom="${nom}" data-slot="${l.slot}" data-view="1">👁️ Consulter</button>` : ''}</div></td>`; };
     const cls = l => l.statut === 'retard' ? 'rz-plan-row-late' : (l.fait ? 'rz-plan-row-done' : '');
-    const cNom = (l, extra) => `<td><b>${displayName(l.rec.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(l.rec)}</div>${extra || ''}</td>`;
+    const cNom = (l, extra) => {
+      const r = l.rec, pret = r.type === 'probatoire' && r.c1Date && r.c2Date && rzPct(r.c1Pct) !== null && rzPct(r.c2Pct) !== null;
+      const btn = (isGerant && pret && (!l.slot || l.slot === 'c1')) ? `<div style="margin-top:6px;"><button type="button" class="rz-certifier-btn" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;" data-nom="${rzEsc(r.nom)}" title="Les 2 certifications sont faites : passer ce RZ en poste">🎓 Certifier RZ</button></div>` : '';
+      return `<td><b>${displayName(r.nom)}</b><div style="margin-top:3px;">${rzTypeSelect(r)}</div>${extra || ''}${btn}</td>`;
+    };
 
     // ---- Tableau 1 : RZ en poste ----
     const posteN = rzRecords.filter(r => r.type === 'en_poste').length, probN = rzRecords.length - posteN;
@@ -6591,6 +6600,13 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     });
     document.getElementById('rzTab').querySelectorAll('.rz-grid-btn').forEach(btn => {
       btn.addEventListener('click', () => rzOpenGrid(btn.dataset.nom, btn.dataset.slot, btn.dataset.view === '1'));
+    });
+    document.getElementById('rzTab').querySelectorAll('.rz-certifier-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const nom = btn.dataset.nom;
+        if(!window.confirm('Certifier ' + displayName(nom) + ' comme RZ ?\n\nIl passe « RZ en poste ». Il restera dans les formateurs jusqu\'au 1er février de l\'année prochaine, pour que tu aies tout janvier pour faire son évaluation annuelle.')) return;
+        await rzAppel({sheet:'update_certification_rz', nom, champs: {type: 'en_poste'}});
+      });
     });
     document.getElementById('rzTab').querySelectorAll('.rz-delete-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
@@ -6888,7 +6904,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   const FM_COLS = [{k:'t1', lab:'1er trimestre'}, {k:'t2', lab:'2e trimestre'}, {k:'bilan', lab:'Bilan de juillet'}, {k:'t3', lab:'3e trimestre'}, {k:'t4', lab:'4e trimestre'}, {k:'annuel', lab:'Évaluation annuelle'}];
   const FM_LAB = { t1:'1er trimestre', t2:'2e trimestre', t3:'3e trimestre', t4:'4e trimestre', bilan:'Bilan intermédiaire de juillet', annuel:'Évaluation annuelle' };
   const FM_OPTS = [['OUI','OUI'], ['PARTIELLEMENT','PARTIEL'], ['NON','NON']];
-  let fmEvals = [], fmLoaded = false, fmAnnee = String(new Date().getFullYear()), fmGrid = null, fmArch = [], fmArchLoaded = false;
+  let fmEvals = [], fmLoaded = false, fmAnnee = String(new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0)), fmGrid = null, fmTri = 'date', fmArch = [], fmArchLoaded = false;
   const fmEstArch = y => fmArchLoaded && Number(y) < new Date().getFullYear() - 1;
   const certifEvalWrap = document.getElementById('certifEvalWrap');
 
@@ -6965,7 +6981,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   function fmLignes(){
     const today = fmIso(new Date()), lignes = [];
     // Seuls les formateurs certifiés figurent dans le tableau des évaluations.
-    certifRecords.filter(rec => certifStatut(rec).cls === 'green').forEach(rec => FM_COLS.forEach(col => {
+    certifRecords.filter(rec => certifStatut(rec).cls === 'green' && !(rec.rzAnnee && Number(fmAnnee) > rec.rzAnnee)).forEach(rec => FM_COLS.forEach(col => {
       if(fmNA(rec, col.k)) return;
       const e = fmEvalDe(rec.nom, col.k), fait = !!(e && e.date);
       const ech = (Number(fmAnnee) + (FM_ECH[col.k][2] || 0)) + '-' + String(FM_ECH[col.k][0]).padStart(2, '0') + '-' + String(FM_ECH[col.k][1]).padStart(2, '0');
@@ -6976,7 +6992,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     }));
     // Classé par date : tous les 1ers trimestres, puis les 2es, le bilan de juillet, les 3es, les 4es et les évaluations annuelles ; les formateurs par ordre alphabétique.
     const rang = k => FM_COLS.findIndex(c => c.k === k);
-    lignes.sort((a, b) => rang(a.col.k) - rang(b.col.k) || a.rec.nom.localeCompare(b.rec.nom, 'fr'));
+    if(fmTri === 'personne') lignes.sort((a, b) => a.rec.nom.localeCompare(b.rec.nom, 'fr') || rang(a.col.k) - rang(b.col.k));
+    else lignes.sort((a, b) => rang(a.col.k) - rang(b.col.k) || a.rec.nom.localeCompare(b.rec.nom, 'fr'));
     return lignes;
   }
   function fmRender(){
@@ -6992,12 +7009,12 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     let prevNom = null;
     const rows = lignes.map(l => {
       const safe = rzEsc(l.rec.nom), k = l.col.k, e = l.e, p = e ? parseFloat(e.pct) : NaN;
-      const debut = l.col.k !== prevNom; prevNom = l.col.k;
+      const cleGrp = fmTri === 'personne' ? l.rec.nom : l.col.k; const debut = cleGrp !== prevNom; prevNom = cleGrp;
       const btn = (lab, ro, cls) => `<button type="button" class="rz-grid-btn ${cls || ''}" data-fm-nom="${safe}" data-fm-per="${k}" data-fm-ro="${ro ? 1 : 0}">${lab}</button>`;
       const res = l.fait ? `${fmFr(e.date)}${isNaN(p) ? '' : ` · <span class="action-pill ${fmCls(p, form)}">${rzFmtPct(p)}</span>`}` : '—';
       const pr = k === 'annuel' && l.fait && e.resume && e.resume.montant !== undefined && e.resume.montant !== null ? `<b>${fmEur(e.resume.montant)}</b>${e.resume.palier ? `<span class="certif-sub" style="display:block;">${rzEsc(e.resume.palier)}</span>` : ''}` : '—';
       return `<tr class="${l.statut === 'retard' ? 'rz-plan-row-late' : (l.fait ? 'rz-plan-row-done' : '')}"${debut ? ' style="box-shadow:inset 0 3px 0 #d6d1c2;"' : ''}>
-        <td><b>${displayName(l.rec.nom)}</b></td><td>${rzEsc(FM_LAB[k])}</td><td>${fmFr(l.ech)}</td>
+        <td><b>${displayName(l.rec.nom)}</b>${l.rec.rzAnnee ? `<div style="margin-top:3px;"><span class="action-pill plum">🎓 RZ certifié</span></div>` : ''}</td><td>${rzEsc(FM_LAB[k])}</td><td>${fmFr(l.ech)}</td>
         <td>${l.fait || arch ? '—' : `<input type="date" class="certif-input" data-fm-prev="1" data-nom="${safe}" data-per="${k}" value="${rzEsc(l.prev)}">`}</td>
         <td><span class="action-pill ${pill[l.statut][0]}">${pill[l.statut][1]}</span></td><td>${res}</td><td>${pr}</td>
         <td><div style="display:flex;flex-direction:column;align-items:center;gap:8px;">${arch ? '' : btn(k === 'bilan' ? '📝 Bilan' : (k === 'annuel' ? '📝 Évaluation' : '📝 Grille'), false)}${l.fait ? btn('👁️ Consulter', true, 'rz-view-btn') : ''}</div></td></tr>`;
@@ -7009,6 +7026,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             <option value="todo"${fmFilter === 'todo' ? ' selected' : ''}>Reste à faire</option><option value="done"${fmFilter === 'done' ? ' selected' : ''}>Déjà réalisées</option><option value="all"${fmFilter === 'all' ? ' selected' : ''}>Tout</option></select></label>
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année :
           <select id="fmAnnee" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;">${annees.map(a => `<option value="${a}"${a === fmAnnee ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
+        <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Trier par :
+          <select id="fmTri" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;"><option value="date"${fmTri === 'date' ? ' selected' : ''}>Date</option><option value="personne"${fmTri === 'personne' ? ' selected' : ''}>Personne</option></select></label>
         <button type="button" class="rz-grid-btn" id="fmEditGrid">⚙️ Modifier la grille d'évaluation</button>
         ${fmArchLoaded ? (arch ? '<span class="certif-sub" style="display:inline;font-weight:700;">🗄️ Archive (lecture seule)</span>' : '') : '<button type="button" class="rz-grid-btn" id="fmArchBtn">🗄️ Voir les archives</button>'}
         <span class="certif-sub" style="display:inline;">${fmLegend(form)}</span></div>
@@ -7029,6 +7048,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       ${!certifRecords.length ? '<p style="color:var(--ink-soft);font-size:13px;">Ajoute un formateur au suivi pour commencer ses évaluations.</p>' : (!lignes.length ? '<p style="color:var(--ink-soft);font-size:13px;">Rien à afficher avec ce filtre.</p>' : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
         <th>Formateur</th><th>Évaluation</th><th data-tip="Date limite indicative pour réaliser l'évaluation">Échéance</th><th data-tip="Date à laquelle tu prévois de faire l'évaluation">Date prévue</th><th>Statut</th><th>Résultat</th><th data-tip="Prime annuelle : palier atteint puis prorata des heures travaillées">Prime annuelle</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`)}`;
     document.getElementById('fmFilter').addEventListener('change', e => { fmFilter = e.target.value; fmRender(); });
+    document.getElementById('fmTri').addEventListener('change', e => { fmTri = e.target.value; fmRender(); });
     document.getElementById('fmAnnee').addEventListener('change', e => { fmAnnee = e.target.value; if(fmEstArch(fmAnnee)) fmFilter = 'done'; fmRender(); });
     document.getElementById('fmEditGrid').addEventListener('click', () => rzEdOpen('formateur'));
     const fmAB = document.getElementById('fmArchBtn');
