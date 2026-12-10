@@ -3047,7 +3047,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
             + list([
               'Le même résumé est aussi en haut de l\'évaluation annuelle, dans « 📝 Feedbacks des managers sur cette période ».',
-              'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Le bouton « ↳ Reprendre » le copie dans le commentaire de la ligne (ou dans « Actions à mener » pour le bilan) : rien ne se remplit tout seul, c\'est toi qui décides.',
+              'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Tu le lis en un clic, puis tu écris ton commentaire avec tes propres mots : rien ne se remplit tout seul.',
               'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
             ])
             + sub('Utiliser l\'onglet')
@@ -6585,7 +6585,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const it = c.items.filter(x => x.t); if(!it.length) return '';
     const lab = x => x.n === 'p' ? 'Positif' : 'À améliorer';
     const prise = cible === 'am' ? it.filter(x => x.n === 'n').map(x => x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ') : it.map(x => lab(x) + ' : ' + x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ');
-    return `<details class="fb-hint"><summary>📝 ${it.length} feedback${it.length > 1 ? 's' : ''}</summary><div class="fb-hint-in"><div>${it.map(x => `<span><b>${fbFrDate(x.d)}</b> · <i>${lab(x)}</i> : ${fbNl(x.t)}</span>`).join('')}</div>${!ro && prise ? `<button type="button" class="fb-reprise" data-cible="${cible}" data-cle="${cle}" data-txt="${fbEsc(prise)}">↳ Reprendre dans ${cible === 'am' ? '« Actions à mener »' : 'le commentaire'}</button>` : ''}</div></details>`;
+    return `<details class="fb-hint"><summary>📝 ${it.length} feedback${it.length > 1 ? 's' : ''}</summary><div class="fb-hint-in"><div>${it.map(x => `<span><b>${fbFrDate(x.d)}</b> · <i>${lab(x)}</i> : ${fbNl(x.t)}</span>`).join('')}</div></div></details>`;
   }
   function fbResumeTexte(nom, annee, per){
     const r = fbResumeDe(nom, annee, per); if(!r) return '';
