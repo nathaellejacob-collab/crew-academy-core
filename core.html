@@ -6551,7 +6551,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const cDate = l => `<td>${l.fait ? '—' : `<input type="date" class="certif-input rz-in" data-nom="${rzEsc(l.rec.nom)}" data-champ="${l.slot}Prev" value="${rzEsc(l.prev)}">`}</td>`;
     const cStatut = l => `<td><span class="action-pill ${pill[l.statut][0]}">${pill[l.statut][1]}</span></td>`;
     const cRes = l => `<td>${l.fait ? `${l.date ? rzFrD(l.date) + ' · ' : ''}${l.pct !== null ? `<span class="action-pill ${rzCls(l.pct)}">${rzFmtPct(l.pct)}</span>` : ''}` : '—'}</td>`;
-    const cBtns = l => { const nom = rzEsc(l.rec.nom); return `<td><div style="display:flex;flex-direction:column;align-items:center;gap:8px;"><button type="button" class="rz-grid-btn" data-nom="${nom}" data-slot="${l.slot}">📝 Grille</button>${l.pct !== null ? `<button type="button" class="rz-grid-btn rz-view-btn" data-nom="${nom}" data-slot="${l.slot}" data-view="1">👁️ Consulter</button>` : ''}</div></td>`; };
+    const cBtns = l => { const nom = rzEsc(l.rec.nom); return `<td><div style="display:flex;flex-direction:column;align-items:center;gap:8px;"><button type="button" class="rz-grid-btn" data-nom="${nom}" data-slot="${l.slot}">📝 Grille</button>${l.pct !== null ? `<button type="button" class="rz-grid-btn rz-view-btn" data-nom="${nom}" data-slot="${l.slot}" data-view="1">👁️ Consulter</button><button type="button" class="rz-reset-btn" data-nom="${nom}" data-slot="${l.slot}" title="Effacer cette certification pour la refaire" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;">🗑️ Effacer</button>` : ''}</div></td>`; };
     const cls = l => l.statut === 'retard' ? 'rz-plan-row-late' : (l.fait ? 'rz-plan-row-done' : '');
     const cNom = (l, extra) => {
       const r = l.rec, pret = r.type === 'probatoire' && r.c1Date && r.c2Date && rzPct(r.c1Pct) !== null && rzPct(r.c2Pct) !== null;
@@ -6567,10 +6567,10 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     rzWrapPoste.innerHTML = !lp.length ? vide(true) : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
           <th>Responsable de zone</th><th>Certification</th><th data-tip="Date limite pour réaliser la certification">Échéance</th>
           <th data-tip="Date à laquelle tu prévois de réaliser la certification">Date prévue</th><th>Statut</th><th>Résultat</th>
-          <th data-tip="Prime du semestre : moyenne des % des 2 certifications du semestre, puis barème (80 % = 100 €, 85 % = 125 €, 90 % = 150 €, 95 % = 175 €, 98 % = 200 €)">Prime du semestre</th><th></th><th></th></tr></thead><tbody>
+          <th data-tip="Prime du semestre : moyenne des % des 2 certifications du semestre, puis barème (80 % = 100 €, 85 % = 125 €, 90 % = 150 €, 95 % = 175 €, 98 % = 200 €)">Prime du semestre</th><th></th></tr></thead><tbody>
           ${lp.map(l => { const r = rzSem(l.rec, ...(l.slot === 's1' || l.slot === 's3' ? ['s1','s3'] : ['s2','s4'])); return `<tr class="${cls(l)}">${cNom(l)}
             <td>${rzEsc(RZ_SLOT_LABELS[l.slot])}</td><td>${l.ech ? rzFrD(l.ech) : '—'}</td>${cDate(l)}${cStatut(l)}${cRes(l)}
-            <td>${r ? `<b>${r.prime} €</b><span class="certif-sub" style="display:block;">${r.n === 2 ? 'moyenne ' + rzFmtPct(r.m) : 'provisoire (1 sur 2)'}</span>` : '—'}</td>${cBtns(l)}${rzDel(l.rec)}</tr>`; }).join('')}
+            <td>${r ? `<b>${r.prime} €</b><span class="certif-sub" style="display:block;">${r.n === 2 ? 'moyenne ' + rzFmtPct(r.m) : 'provisoire (1 sur 2)'}</span>` : '—'}</td>${cBtns(l)}</tr>`; }).join('')}
           </tbody></table></div>`;
 
     // ---- Tableau 2 : période probatoire ----
@@ -6579,12 +6579,12 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     rzWrapProb.innerHTML = !lb.length ? vide(false) : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
           <th>Responsable de zone</th><th data-tip="Dates de début et de fin de la période probatoire">Période probatoire</th>
           <th data-tip="Date à laquelle le RZ a été vu par le superviseur">Vu par le superviseur</th><th data-tip="Date à laquelle le RZ est jugé prêt à être certifié">Prêt à être certifié</th><th>Certification</th>
-          <th data-tip="Date à laquelle tu prévois de réaliser la certification">Date prévue</th><th>Statut</th><th>Résultat</th><th></th><th></th></tr></thead><tbody>
+          <th data-tip="Date à laquelle tu prévois de réaliser la certification">Date prévue</th><th>Statut</th><th>Résultat</th><th></th></tr></thead><tbody>
           ${lb.map(l => { const m = rzStatutProb(l.rec).m; return `<tr class="${cls(l)}">${cNom(l, (m === null ? '' : `<span class="certif-sub">Moyenne : ${rzFmtPct(m)}</span>`) + (l.rec.pret && !l.fait ? `<div style="margin-top:4px;"><span class="action-pill plum">🎯 Prêt à être certifié</span></div>` : ''))}
             <td><div style="display:grid;grid-template-columns:auto 140px;gap:4px 6px;align-items:center;justify-content:center;">${dt(l.rec, 'probDu', 'Du')}${dt(l.rec, 'probAu', 'Au')}</div></td>
             <td><input type="date" class="certif-input rz-in" data-nom="${rzEsc(l.rec.nom)}" data-champ="vu" value="${rzEsc(l.rec.vu)}"></td>
             <td><input type="date" class="certif-input rz-in" data-nom="${rzEsc(l.rec.nom)}" data-champ="pret" value="${rzEsc(l.rec.pret || '')}"></td>
-            <td>${rzEsc(RZ_SLOT_LABELS[l.slot])}</td>${cDate(l)}${cStatut(l)}${cRes(l)}${cBtns(l)}${rzDel(l.rec)}</tr>`; }).join('')}
+            <td>${rzEsc(RZ_SLOT_LABELS[l.slot])}</td>${cDate(l)}${cStatut(l)}${cRes(l)}${cBtns(l)}</tr>`; }).join('')}
           </tbody></table></div>`;
     const f = document.getElementById('rzPlanFilter');
     if(f) f.addEventListener('change', () => { rzPlanFilter = f.value; renderRz(); });
@@ -6608,10 +6608,10 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         await rzAppel({sheet:'update_certification_rz', nom, champs: {type: 'en_poste'}});
       });
     });
-    document.getElementById('rzTab').querySelectorAll('.rz-delete-btn').forEach(btn => {
+    document.getElementById('rzTab').querySelectorAll('.rz-reset-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
-        if(!window.confirm('Retirer ' + displayName(btn.dataset.nom) + ' du suivi de certification RZ ?\n\nSes dates, ses % et ses grilles seront supprimés.')) return;
-        await rzAppel({sheet:'delete_certification_rz', nom: btn.dataset.nom});
+        if(!window.confirm('Effacer la ' + (RZ_SLOT_LABELS[btn.dataset.slot] || 'certification') + ' de ' + displayName(btn.dataset.nom) + ' ?\n\nLa grille, la date et le % de cette certification seront supprimés pour que tu puisses la refaire. Les autres certifications ne bougent pas.')) return;
+        await rzAppel({sheet:'reset_evaluation_rz', nom: btn.dataset.nom, slot: btn.dataset.slot});
       });
     });
   }
