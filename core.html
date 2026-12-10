@@ -1764,10 +1764,6 @@
 
 <section id="tab-certification" style="display:none;">
   <div class="panel-block">
-    <div class="panel-head">
-      <h3>🏅 Certification des formateurs</h3>
-      <p id="certifIntro">Le parcours de certification de chaque formateur, étape par étape : certificat d'aptitude, phases 1 à 3, avenant, formations de la période probatoire, puis certification finale.</p>
-    </div>
     <div class="fb-card" id="fbCard" style="display:none;">
       <div class="fb-head">
         <div><h4>📝 Feedback du manager au <span>formateur</span></h4><p>À remplir dès que tu fais un feedback : il sert de base aux bilans et évaluations.</p></div>
@@ -1781,6 +1777,10 @@
         <span class="fb-tools" id="fbTools"></span></div>
       <div id="fbResume"></div>
       <div id="fbList"></div>
+    </div>
+    <div class="panel-head">
+      <h3>🏅 Certification des formateurs</h3>
+      <p id="certifIntro">Le parcours de certification de chaque formateur, étape par étape : certificat d'aptitude, phases 1 à 3, avenant, formations de la période probatoire, puis certification finale.</p>
     </div>
     <div id="certifSummary"></div>
     <form id="certifAddForm" style="display:none; align-items:center; gap:8px; margin-bottom:14px; flex-wrap:wrap;">
@@ -3026,6 +3026,19 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               '<strong>Phase 2</strong> : validation pratique des compétences avec le Responsable formation. <strong>Phase 3</strong> : observation en situation de formation.',
               '<strong>Avenant formateur</strong>, puis les <strong>4 formations planifiées pendant la période probatoire</strong>.',
               '<strong>Certification finale</strong>, validée par la direction de la formation.',
+            ])
+            + sub('Feedback du manager au formateur')
+            + para('Tout en haut de l\'onglet, la carte rouge <strong>« Feedback du manager au formateur »</strong> sert à noter un feedback dès qu\'on le fait : elle te donnera la matière des bilans et des évaluations. Elle est ouverte aux managers comme au gérant.')
+            + steps([
+              'Clique <strong>➕ Nouveau feedback</strong>, choisis le <strong>formateur observé</strong> (la date et l\'heure sont déjà remplies) et indique le poste ou la zone.',
+              'Pour chacun des 7 critères, tous préréglés sur « <strong>➖ Non observé</strong> », ne touche qu\'à ceux que tu as vus : <strong>👍 Positif</strong> (un fait si tu veux) ou <strong>👎 À améliorer</strong> (explication obligatoire : ce que tu as vu ou entendu).',
+              'Complète <strong>Mon feedback au formateur</strong> : le constat du formateur, <strong>un point fort avec un fait</strong>, <strong>un axe d\'amélioration</strong> avec sa <strong>deadline</strong>. Il faut au moins un critère ou une de ces cases.',
+              'Clique <strong>💾 Enregistrer le feedback</strong>.',
+            ])
+            + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
+            + list([
+              'Le même résumé est aussi disponible dans la fenêtre de chaque évaluation (trimestre, bilan, annuelle), dans « 📝 Feedbacks des managers sur cette période ».',
+              'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
             ])
             + sub('Utiliser l\'onglet')
             + steps([
@@ -6557,7 +6570,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     l.push('Résumé des feedbacks de ' + displayName(nom) + ' — ' + FB_PER[per].lab + ' ' + annee + ' — ' + r.L.length + ' feedback' + (r.L.length > 1 ? 's' : '') + ', du ' + fbFrDate(r.premier) + ' au ' + fbFrDate(r.dernier));
     if(r.forts.length){ l.push('', 'POINTS FORTS'); r.forts.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); }
     if(r.axes.length){ l.push('', 'AXES D’AMÉLIORATION'); r.axes.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' ') + (x.dl ? ' (deadline ' + fbFrDate(x.dl) + (x.retard ? ', dépassée' : '') + ')' : ''))); }
-    if(r.crit.length){ l.push('', 'CE QUI A ÉTÉ OBSERVÉ'); r.crit.forEach(c => { l.push(c.titre + ' : ' + c.p + ' positif' + (c.p > 1 ? 's' : '') + ', ' + c.ng + ' à améliorer' + (c.no ? ', ' + c.no + ' non observé' : '')); c.items.forEach(x => l.push('  ' + (x.n === 'p' ? '(+) ' : '(-) ') + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); }); }
+    const cr = r.crit.map(c => ({ titre: c.titre, items: c.items.filter(x => x.t) })).filter(c => c.items.length);
+    if(cr.length){ l.push('', 'CE QUI A ÉTÉ OBSERVÉ'); cr.forEach(c => { l.push(c.titre); c.items.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); }); }
     return l.join('\n');
   }
   function fbResumeHtml(nom, annee, per, compact){
@@ -6568,7 +6582,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <div><b>${r.L.length}</b> feedback${r.L.length > 1 ? 's' : ''} · du ${fbFrDate(r.premier)} au ${fbFrDate(r.dernier)}</div>
       ${r.forts.length ? `<h5>💪 Points forts</h5><ul>${r.forts.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}</li>`).join('')}</ul>` : ''}
       ${r.axes.length ? `<h5>🎯 Axes d’amélioration</h5><ul>${r.axes.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}${x.dl ? ` · <span class="${x.retard ? 'fb-late' : ''}">deadline ${fbFrDate(x.dl)}${x.retard ? ' (dépassée)' : ''}</span>` : ''}</li>`).join('')}</ul>` : ''}
-      ${r.crit.length ? `<h5>👀 Ce qui a été observé</h5>${r.crit.map(c => `<div><b>${fbEsc(c.titre)}</b> <span class="action-pill ${c.ng ? (c.p ? 'amber' : 'red') : (c.p ? 'green' : 'gray')}">${c.p} 👍 · ${c.ng} 👎${c.no ? ' · ' + c.no + ' non observé' : ''}</span><ul>${c.items.map(x => `<li>${x.n === 'p' ? '👍' : '👎'} ${fbFrDate(x.d)} : ${fbNl(x.t)}</li>`).join('')}</ul></div>`).join('')}` : ''}</div>`;
+      ${(() => { const cr = r.crit.map(c => ({ titre: c.titre, items: c.items.filter(x => x.t) })).filter(c => c.items.length); return cr.length ? `<h5>👀 Ce qui a été observé</h5>${cr.map(c => `<div><b>${fbEsc(c.titre)}</b><ul>${c.items.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}</li>`).join('')}</ul></div>`).join('')}` : ''; })()}</div>`;
   }
   function fbRender(){
     const card = document.getElementById('fbCard'); if(!card) return;
