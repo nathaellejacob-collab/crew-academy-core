@@ -457,6 +457,7 @@
   .fb-list-head b{font-size:13.5px;}
   .fb-resume{margin:0 16px 12px; padding:12px 14px; border-radius:12px; background:var(--teal-bg); border:1px solid var(--teal-line); font-size:13px; line-height:1.55;}
   .fb-resume h5{margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--navy);} .fb-resume h5:first-child{margin-top:0;}
+  #fbPanel .fb-card{margin-bottom:0;}
   .fb-resume ul{margin:2px 0 2px 18px; padding:0;} .fb-resume .fb-g{margin-left:10px;} .fb-resume .fb-g i{font-size:12px; font-weight:700; color:var(--ink-soft);}
   .fb-late{color:var(--red); font-weight:800;}
   .fb-item{border-top:1px solid var(--line);} .fb-item > summary{cursor:pointer; padding:10px 16px; font-size:13px; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline;}
@@ -1763,7 +1764,7 @@
 </section>
 
 <section id="tab-certification" style="display:none;">
-  <div class="panel-block">
+  <div class="panel-block" id="fbPanel" style="display:none;">
     <div class="fb-card" id="fbCard" style="display:none;">
       <div class="fb-head">
         <div><h4>📝 Feedback du manager au <span>formateur</span></h4><p>À remplir dès que tu fais un feedback : il sert de base aux bilans et évaluations.</p></div>
@@ -1778,6 +1779,8 @@
       <div id="fbResume"></div>
       <div id="fbList"></div>
     </div>
+  </div>
+  <div class="panel-block">
     <div class="panel-head">
       <h3>🏅 Certification des formateurs</h3>
       <p id="certifIntro">Le parcours de certification de chaque formateur, étape par étape : certificat d'aptitude, phases 1 à 3, avenant, formations de la période probatoire, puis certification finale.</p>
@@ -3031,7 +3034,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             + para('Tout en haut de l\'onglet, la carte rouge <strong>« Feedback du manager au formateur »</strong> sert à noter un feedback dès qu\'on le fait : elle te donnera la matière des bilans et des évaluations. Elle est ouverte aux managers comme au gérant.')
             + steps([
               'Clique <strong>➕ Nouveau feedback</strong>, choisis le <strong>formateur observé</strong> (la date et l\'heure sont déjà remplies) et indique le poste ou la zone.',
-              'Pour chacun des 7 critères, tous préréglés sur « <strong>➖ Non observé</strong> », ne touche qu\'à ceux que tu as vus : <strong>👍 Positif</strong> (un fait si tu veux) ou <strong>👎 À améliorer</strong> (explication obligatoire : ce que tu as vu ou entendu).',
+              'Pour chacun des 7 critères, tous préréglés sur « <strong>➖ Non observé</strong> », ne touche qu\'à ceux que tu as vus : <strong>👍 Positif</strong> ou <strong>👎 À améliorer</strong>, avec <strong>obligatoirement un fait</strong> : ce que tu as vu ou entendu. Un simple « oui » ou « non » est refusé : si tu n\'as rien à dire, choisis « Non observé ». Sans vrai fait, le feedback ne s\'enregistre pas et un message te dit quel critère compléter.',
               'Complète <strong>Mon feedback au formateur</strong> : le constat du formateur, <strong>un point fort avec un fait</strong>, <strong>un axe d\'amélioration</strong> avec sa <strong>deadline</strong>. Il faut au moins un critère ou une de ces cases.',
               'Clique <strong>💾 Enregistrer le feedback</strong>.',
             ])
@@ -6518,9 +6521,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const ta = row.querySelector('.fb-obs');
       row.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', () => {
         ta.style.display = r.value === 'o' ? 'none' : '';
-        ta.placeholder = r.value === 'n' ? 'Ce que j’ai vu ou entendu (obligatoire)' : 'Un fait, si tu veux (facultatif)';
+        ta.placeholder = 'Le fait : ce que j’ai vu ou entendu (obligatoire)';
         if(r.value === 'o') ta.value = '';
-        if(r.value === 'n') ta.focus();
+        if(r.value !== 'o') ta.focus();
         row.classList.remove('fb-manque');
       }));
     });
@@ -6533,10 +6536,11 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       if(!fb.quand){ alert('Indique la date et l’heure.'); return; }
       w.querySelectorAll('.fb-crit').forEach(r => r.classList.remove('fb-manque'));
       if(!fb.obs.some(o => o.n !== 'o') && !fb.constat && !fb.fort && !fb.axe){ alert('Remplis au moins un critère ou une case de ton feedback.'); return; }
-      const manque = fb.obs.map((o, i) => (o.n === 'n' && !o.t) ? i : -1).filter(i => i >= 0);
+      const fbFaitOk = t => { const mots = t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean); const vide = ['oui', 'non', 'ok', 'okay', 'rien', 'ras', 'bien', 'bon', 'pas', 'na', 'nan', 'si', 'ouais', 'nop', 'good', 'nul', 'a', 'x']; return t.length >= 12 && mots.length >= 3 && !mots.every(m => vide.includes(m)); };
+      const manque = fb.obs.map((o, i) => (o.n !== 'o' && !fbFaitOk(o.t)) ? i : -1).filter(i => i >= 0);
       if(manque.length){
         w.querySelectorAll('.fb-crit').forEach((r, i) => { if(manque.includes(i)) r.classList.add('fb-manque'); });
-        alert('Pour un critère « 👎 À améliorer », explique ce que tu as vu ou entendu.\n\nÀ compléter : critère ' + manque.map(i => (i + 1)).join(', '));
+        alert('Impossible d’enregistrer : un simple « oui » ou « non » ne passe pas.\nPour chaque critère coché, écris un vrai fait : ce que tu as vu ou entendu, avec une phrase.\nSi tu n’as rien à dire, choisis « Non observé ».\n\nÀ compléter : critère ' + manque.map(i => (i + 1)).join(', '));
         w.querySelector('.fb-manque').scrollIntoView({ behavior:'smooth', block:'center' }); return;
       }
       save.disabled = true;
@@ -6629,7 +6633,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   document.getElementById('fbAn').addEventListener('change', e => { fbAn = e.target.value; fbRender(); });
   document.getElementById('fbPer').addEventListener('change', e => { fbPer = e.target.value; fbRender(); });
   async function fbInit(){
-    document.getElementById('fbCard').style.display = '';
+    document.getElementById('fbCard').style.display = ''; const fbp = document.getElementById('fbPanel'); if(fbp) fbp.style.display = '';
     const d = await fbAppel({ sheet:'get_feedbacks_formateur' });
     if(d){ fbList = d.feedbacks || []; fbRender(); }
   }
