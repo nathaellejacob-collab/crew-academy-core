@@ -458,7 +458,10 @@
   .fb-resume{margin:0 16px 12px; padding:12px 14px; border-radius:12px; background:var(--teal-bg); border:1px solid var(--teal-line); font-size:13px; line-height:1.55;}
   .fb-resume h5{margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--navy);} .fb-resume h5:first-child{margin-top:0;}
   #fbPanel .fb-card{margin-bottom:0;}
-  .fb-hint{margin:-2px 14px 6px 24px; padding:6px 10px; background:#fff6f4; border-left:3px solid #d9261c; border-radius:0 8px 8px 0; font-size:12px; color:var(--ink-soft); display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;}
+  .fb-hint{margin:-2px 14px 6px 24px; font-size:12px; color:var(--ink-soft);}
+  .fb-hint summary{display:inline-block; cursor:pointer; list-style:none; padding:2px 10px; border:1px solid #d9261c; color:#d9261c; background:#fff6f4; border-radius:999px; font-size:11.5px; font-weight:700;}
+  .fb-hint summary::-webkit-details-marker{display:none;}
+  .fb-hint-in{margin-top:6px; padding:6px 10px; background:#fff6f4; border-left:3px solid #d9261c; border-radius:0 8px 8px 0; display:flex; gap:10px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;}
   .fb-hint span{display:block;} .fb-hint i{font-style:normal; font-weight:700;}
   .fb-reprise{font:inherit; font-size:11.5px; font-weight:700; border:1px solid #d9261c; color:#d9261c; background:#fff; border-radius:999px; padding:3px 10px; cursor:pointer;}
   .fb-resume ul{margin:2px 0 2px 18px; padding:0;} .fb-resume .fb-g{margin-left:10px;} .fb-resume .fb-g i{font-size:12px; font-weight:700; color:var(--ink-soft);}
@@ -6582,7 +6585,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const it = c.items.filter(x => x.t); if(!it.length) return '';
     const lab = x => x.n === 'p' ? 'Positif' : 'À améliorer';
     const prise = cible === 'am' ? it.filter(x => x.n === 'n').map(x => x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ') : it.map(x => lab(x) + ' : ' + x.t.replace(/\s*\n\s*/g, ' ')).join(' ; ');
-    return `<div class="fb-hint"><div>📝 ${it.map(x => `<span><b>${fbFrDate(x.d)}</b> · <i>${lab(x)}</i> : ${fbNl(x.t)}</span>`).join('')}</div>${!ro && prise ? `<button type="button" class="fb-reprise" data-cible="${cible}" data-cle="${cle}" data-txt="${fbEsc(prise)}">↳ Reprendre dans ${cible === 'am' ? '« Actions à mener »' : 'le commentaire'}</button>` : ''}</div>`;
+    return `<details class="fb-hint"><summary>📝 ${it.length} feedback${it.length > 1 ? 's' : ''}</summary><div class="fb-hint-in"><div>${it.map(x => `<span><b>${fbFrDate(x.d)}</b> · <i>${lab(x)}</i> : ${fbNl(x.t)}</span>`).join('')}</div>${!ro && prise ? `<button type="button" class="fb-reprise" data-cible="${cible}" data-cle="${cle}" data-txt="${fbEsc(prise)}">↳ Reprendre dans ${cible === 'am' ? '« Actions à mener »' : 'le commentaire'}</button>` : ''}</div></details>`;
   }
   function fbResumeTexte(nom, annee, per){
     const r = fbResumeDe(nom, annee, per); if(!r) return '';
@@ -7477,7 +7480,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const sel = b.dataset.cible === 'am' ? '.rz-line-com[data-am="' + b.dataset.cle + '"]' : '.rz-line-com[data-c="' + b.dataset.cle + '"]';
       const inp = M.querySelector(sel); if(!inp) return;
       const v = (inp.value ? inp.value + ' ; ' : '') + b.dataset.txt; inp.value = v.slice(0, 300);
-      rep[(b.dataset.cible === 'am' ? 'am' : 'c') + b.dataset.cle] = inp.value; b.textContent = '✓ Repris';
+      rep[(b.dataset.cible === 'am' ? 'am' : 'c') + b.dataset.cle] = inp.value;
+      const dt = b.closest('details'); if(dt){ dt.open = false; const sm = dt.querySelector('summary'); if(sm && !sm.dataset.ok){ sm.dataset.ok = '1'; sm.textContent = '✓ Repris · ' + sm.textContent.replace('📝 ', ''); } }
     }));
     M.querySelectorAll('.rz-axe-com').forEach(i => i.addEventListener('input', () => { rep['cs' + i.dataset.cs] = i.value; }));
     M.querySelectorAll('.rz-line-com[data-c]').forEach(i => i.addEventListener('input', () => { rep['c' + i.dataset.c] = i.value; }));
