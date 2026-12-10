@@ -457,7 +457,7 @@
   .fb-list-head b{font-size:13.5px;}
   .fb-resume{margin:0 16px 12px; padding:12px 14px; border-radius:12px; background:var(--teal-bg); border:1px solid var(--teal-line); font-size:13px; line-height:1.55;}
   .fb-resume h5{margin:10px 0 4px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--navy);} .fb-resume h5:first-child{margin-top:0;}
-  .fb-resume ul{margin:2px 0 2px 18px; padding:0;}
+  .fb-resume ul{margin:2px 0 2px 18px; padding:0;} .fb-resume .fb-g{margin-left:10px;} .fb-resume .fb-g i{font-size:12px; font-weight:700; color:var(--ink-soft);}
   .fb-late{color:var(--red); font-weight:800;}
   .fb-item{border-top:1px solid var(--line);} .fb-item > summary{cursor:pointer; padding:10px 16px; font-size:13px; display:flex; gap:10px; flex-wrap:wrap; align-items:baseline;}
   .fb-item .fb-it-body{padding:2px 16px 12px; font-size:13px; line-height:1.55;}
@@ -3035,7 +3035,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               'Complète <strong>Mon feedback au formateur</strong> : le constat du formateur, <strong>un point fort avec un fait</strong>, <strong>un axe d\'amélioration</strong> avec sa <strong>deadline</strong>. Il faut au moins un critère ou une de ces cases.',
               'Clique <strong>💾 Enregistrer le feedback</strong>.',
             ])
-            + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
+            + para('Sous la fiche, la liste des feedbacks se filtre par <strong>formateur</strong>, <strong>année</strong> et <strong>période</strong>, avec les mêmes périodes que les bilans : T1, T2, bilan de juillet (T1 + T2), T3, T4 et évaluation annuelle (année entière). Quand un formateur est choisi, un <strong>résumé</strong> s\'affiche : ses points forts, ses axes d\'amélioration (deadline dépassée en rouge) et, pour chaque critère, ce que les managers ont écrit, séparé en « Positif » et « À améliorer », avec la date. Le bouton <strong>📋 Copier le résumé</strong> sort le texte à coller dans son bilan.')
             + list([
               'Le même résumé est aussi disponible dans la fenêtre de chaque évaluation (trimestre, bilan, annuelle), dans « 📝 Feedbacks des managers sur cette période ».',
               'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
@@ -6571,7 +6571,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     if(r.forts.length){ l.push('', 'POINTS FORTS'); r.forts.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); }
     if(r.axes.length){ l.push('', 'AXES D’AMÉLIORATION'); r.axes.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' ') + (x.dl ? ' (deadline ' + fbFrDate(x.dl) + (x.retard ? ', dépassée' : '') + ')' : ''))); }
     const cr = r.crit.map(c => ({ titre: c.titre, items: c.items.filter(x => x.t) })).filter(c => c.items.length);
-    if(cr.length){ l.push('', 'CE QUI A ÉTÉ OBSERVÉ'); cr.forEach(c => { l.push(c.titre); c.items.forEach(x => l.push('- ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); }); }
+    if(cr.length){ l.push('', 'CE QUI A ÉTÉ OBSERVÉ'); cr.forEach(c => { l.push(c.titre); [['p', 'Positif'], ['n', 'À améliorer']].forEach(g => { const it = c.items.filter(x => x.n === g[0]); if(it.length){ l.push('  ' + g[1] + ' :'); it.forEach(x => l.push('  - ' + fbFrDate(x.d) + ' : ' + x.t.replace(/\s*\n\s*/g, ' '))); } }); }); }
     return l.join('\n');
   }
   function fbResumeHtml(nom, annee, per, compact){
@@ -6582,7 +6582,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <div><b>${r.L.length}</b> feedback${r.L.length > 1 ? 's' : ''} · du ${fbFrDate(r.premier)} au ${fbFrDate(r.dernier)}</div>
       ${r.forts.length ? `<h5>💪 Points forts</h5><ul>${r.forts.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}</li>`).join('')}</ul>` : ''}
       ${r.axes.length ? `<h5>🎯 Axes d’amélioration</h5><ul>${r.axes.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}${x.dl ? ` · <span class="${x.retard ? 'fb-late' : ''}">deadline ${fbFrDate(x.dl)}${x.retard ? ' (dépassée)' : ''}</span>` : ''}</li>`).join('')}</ul>` : ''}
-      ${(() => { const cr = r.crit.map(c => ({ titre: c.titre, items: c.items.filter(x => x.t) })).filter(c => c.items.length); return cr.length ? `<h5>👀 Ce qui a été observé</h5>${cr.map(c => `<div><b>${fbEsc(c.titre)}</b><ul>${c.items.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}</li>`).join('')}</ul></div>`).join('')}` : ''; })()}</div>`;
+      ${(() => { const cr = r.crit.map(c => ({ titre: c.titre, items: c.items.filter(x => x.t) })).filter(c => c.items.length); const g = (c, n, lab) => { const it = c.items.filter(x => x.n === n); return it.length ? `<div class="fb-g"><i>${lab}</i><ul>${it.map(x => `<li><b>${fbFrDate(x.d)}</b> : ${fbNl(x.t)}</li>`).join('')}</ul></div>` : ''; }; return cr.length ? `<h5>👀 Ce qui a été observé</h5>${cr.map(c => `<div><b>${fbEsc(c.titre)}</b>${g(c, 'p', 'Positif')}${g(c, 'n', 'À améliorer')}</div>`).join('')}` : ''; })()}</div>`;
   }
   function fbRender(){
     const card = document.getElementById('fbCard'); if(!card) return;
