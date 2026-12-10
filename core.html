@@ -1186,6 +1186,7 @@
   .cmp-bulle-t.red{color:var(--red);} .cmp-bulle-t.orange{color:var(--orange);}
   .cmp-bulle-l{display:flex; justify-content:space-between; gap:14px; padding:2px 0;}
   .cmp-bulle-l b{font-weight:800;}
+  .cmp-bulle-n{margin-top:5px; padding-top:4px; border-top:1px solid var(--line); font-size:11.5px; color:var(--ink-soft);}
   #comparaisonTable thead th{cursor:pointer;}
   #comparaisonTable thead th:hover{color:var(--ink);}
 
@@ -2488,6 +2489,16 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         worstDays = s.days;
       }
     });
+    // Absences (arrêt maladie / congés payés) : tant qu'elles durent, les retards et échéances de la personne ne sont pas comptés.
+    // La fin est automatique : passé la date de fin, tout recompte sans rien faire.
+    const auj = new Date().toLocaleDateString('sv-SE');
+    const periode = (flag, d, f) => {
+      const enCours = !!flag && !(f && auj > f);   // déclarée et pas terminée (badge, bouton « De retour »)
+      return { enCours, actif: enCours && !(d && auj < d) };  // actif = déjà commencée
+    };
+    const pa = periode(e.enArret, e.enArretDebut, e.enArretFin), pc = periode(e.enConges, e.enCongesDebut, e.enCongesFin);
+    e.arretEnCours = pa.enCours; e.congesEnCours = pc.enCours;
+    e.absent = pa.actif || pc.actif;
     e.statuses = statuses;
     e.worst = worst;
     e.worstDays = worstDays === Infinity ? 9999 : worstDays;
@@ -3958,6 +3969,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     };
     let trainingFocus = null; // null = toutes les formations confondues
     function relevantStatus(e){
+      if(e.absent) return {level: 'absent', days: 9999}; // en arrêt / congés : retards non comptés
       if(trainingFocus){
         const s = e.statuses[trainingFocus];
         const bucket = (s.level === 'done') ? 'green' : s.level;
@@ -4098,6 +4110,37 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       }).join('');
     }
 
+    function fmtJourFr(iso){ return iso ? iso.slice(8,10) + '/' + iso.slice(5,7) : ''; }
+    function periodeLib(d, f){ return (d || f) ? ' · ' + (d ? 'du ' + fmtJourFr(d) + ' ' : '') + (f ? 'au ' + fmtJourFr(f) : '') : ''; }
+    // Petite fenêtre qui propose les dates d'une absence (début = aujourd'hui, fin à choisir). Renvoie {debut, fin} ou null.
+    function demanderDatesAbsence(titre, nom){
+      return new Promise(resolve => {
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(27,36,48,.45);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+        const auj = new Date().toLocaleDateString('sv-SE');
+        ov.innerHTML = `<div style="background:#fff;border-radius:14px;padding:20px 22px;max-width:380px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);font-size:14px;">
+          <div style="font-weight:800;font-size:16px;margin-bottom:4px;">${titre}</div>
+          <div style="color:var(--ink-soft);margin-bottom:12px;">${nom}. Pendant cette période, ses formations en retard ou à échéance ne sont pas comptées (récap, comparaison, mail). Elles recomptent toutes seules après la date de fin.</div>
+          <label style="display:block;font-weight:700;margin-bottom:3px;">Début</label>
+          <input type="date" class="abs-d" value="${auj}" style="width:100%;padding:8px;margin-bottom:10px;border:1px solid var(--line);border-radius:8px;">
+          <label style="display:block;font-weight:700;margin-bottom:3px;">Fin</label>
+          <input type="date" class="abs-f" style="width:100%;padding:8px;margin-bottom:6px;border:1px solid var(--line);border-radius:8px;">
+          <div class="abs-err" style="color:var(--red);font-size:12.5px;min-height:18px;"></div>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px;">
+            <button type="button" class="abs-non" style="padding:8px 14px;border:1px solid var(--line);background:#fff;border-radius:8px;cursor:pointer;">Annuler</button>
+            <button type="button" class="abs-oui" style="padding:8px 14px;border:0;background:var(--teal);color:#fff;font-weight:700;border-radius:8px;cursor:pointer;">Valider</button>
+          </div></div>`;
+        document.body.appendChild(ov);
+        const fin = r => { ov.remove(); resolve(r); };
+        ov.querySelector('.abs-non').addEventListener('click', () => fin(null));
+        ov.querySelector('.abs-oui').addEventListener('click', () => {
+          const d = ov.querySelector('.abs-d').value, f = ov.querySelector('.abs-f').value, err = ov.querySelector('.abs-err');
+          if(!d || !f){ err.textContent = 'Choisis une date de début et une date de fin.'; return; }
+          if(f < d){ err.textContent = 'La fin doit être après le début.'; return; }
+          fin({ debut: d, fin: f });
+        });
+      });
+    }
     function deleteSectionHtml(nom, dateEntree, enArret, enConges){
       const canManage = isGerant || isResponsableLevelRole(sessionRole);
       if(!canManage) return '';
@@ -4193,19 +4236,20 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         ev.stopPropagation();
         const current = btn.dataset.actif === 'true';
         const newVal = !current;
+        let dates = null;
         if(newVal){
-          const confirmed = window.confirm(`Déclarer ${nom} en arrêt maladie ? Cette personne sera écartée des propositions de planification de formation tant que l'arrêt n'est pas levé.`);
-          if(!confirmed) return;
+          dates = await demanderDatesAbsence('🏥 Arrêt maladie', nom);
+          if(!dates) return;
         }
         btn.disabled = true;
         try{
           const targetPerson = list.find(e => e.nom === nom);
           const category = cfg.sheetKey === 'gestion' ? 'gestion' : 'nouveaux';
           await postUpdate('update_arret', nom, null, null, {
-            value: newVal, category,
+            value: newVal, category, debut: dates ? dates.debut : '', fin: dates ? dates.fin : '',
             targetRestaurant: targetPerson ? targetPerson.restaurant : undefined
           });
-          if(targetPerson) targetPerson.enArret = newVal;
+          if(targetPerson){ targetPerson.enArret = newVal; targetPerson.enArretDebut = dates ? dates.debut : null; targetPerson.enArretFin = dates ? dates.fin : null; computeDerived(targetPerson, trainings); }
           renderStats();
           render();
           afterChange();
@@ -4224,19 +4268,20 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         ev.stopPropagation();
         const current = btn.dataset.actif === 'true';
         const newVal = !current;
+        let dates = null;
         if(newVal){
-          const confirmed = window.confirm(`Déclarer ${nom} en congés payés ? Cette personne sera écartée des propositions de planification de formation tant que les congés ne sont pas levés.`);
-          if(!confirmed) return;
+          dates = await demanderDatesAbsence('🌴 Congés payés', nom);
+          if(!dates) return;
         }
         btn.disabled = true;
         try{
           const targetPerson = list.find(e => e.nom === nom);
           const category = cfg.sheetKey === 'gestion' ? 'gestion' : 'nouveaux';
           await postUpdate('update_conges', nom, null, null, {
-            value: newVal, category,
+            value: newVal, category, debut: dates ? dates.debut : '', fin: dates ? dates.fin : '',
             targetRestaurant: targetPerson ? targetPerson.restaurant : undefined
           });
-          if(targetPerson) targetPerson.enConges = newVal;
+          if(targetPerson){ targetPerson.enConges = newVal; targetPerson.enCongesDebut = dates ? dates.debut : null; targetPerson.enCongesFin = dates ? dates.fin : null; computeDerived(targetPerson, trainings); }
           renderStats();
           render();
           afterChange();
@@ -4389,7 +4434,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       filtered = filtered.slice().sort((a,b) => {
         if(sortMode === 'name') return prenomKey(a.nom).localeCompare(prenomKey(b.nom), 'fr');
         if(sortMode === 'date_entree') return (a.dateEntree || '9999-99-99').localeCompare(b.dateEntree || '9999-99-99');
-        const rank = {red:0, orange:1, green:2, gray:3};
+        const rank = {red:0, orange:1, green:2, gray:3, absent:4};
         const sa = relevantStatus(a), sb = relevantStatus(b);
         if(rank[sa.level] !== rank[sb.level]) return rank[sa.level] - rank[sb.level];
         return sa.days - sb.days;
@@ -4408,7 +4453,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const exp = document.createElement('tr');
         exp.className = 'expand-row';
         exp.id = rowId;
-        exp.innerHTML = `<td colspan="${colCount}"><div class="expand-inner">${detailCardHtml(e)}</div>${deleteSectionHtml(e.nom, e.dateEntree, e.enArret, e.enConges)}<button type="button" class="collapse-detail-btn">▲ Masquer les vérifications</button></td>`;
+        exp.innerHTML = `<td colspan="${colCount}"><div class="expand-inner">${detailCardHtml(e)}</div>${deleteSectionHtml(e.nom, e.dateEntree, e.arretEnCours, e.congesEnCours)}<button type="button" class="collapse-detail-btn">▲ Masquer les vérifications</button></td>`;
         tr.after(exp);
         wireSaveButtons(exp);
         wireVerifUpload(exp);
@@ -4431,7 +4476,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>
-            <div class="name-cell">${displayName(e.nom)}${e.enArret ? ' <span class="arret-badge">🏥 Arrêt maladie</span>' : ''}${e.enConges ? ' <span class="arret-badge conges-badge">🌴 Congés payés</span>' : ''}</div>
+            <div class="name-cell">${displayName(e.nom)}${e.arretEnCours ? ' <span class="arret-badge">🏥 Arrêt maladie' + periodeLib(e.enArretDebut, e.enArretFin) + '</span>' : ''}${e.congesEnCours ? ' <span class="arret-badge conges-badge">🌴 Congés payés' + periodeLib(e.enCongesDebut, e.enCongesFin) + '</span>' : ''}</div>
             <div class="name-sub">${e.dateEntree ? frDate(parseDate(e.dateEntree)) : ''}${e.ancienneteMois != null ? ' · ' + e.ancienneteMois + ' mois d\'ancienneté' : ''}</div>
           </td>
           ${(trainingFocus ? trainings.filter(t => t.key === trainingFocus) : trainings).map(t => `<td>${matchesActiveFilter(t, e) ? pillHtml(t, e.statuses[t.key]) : '<span class="pill-blank">—</span>'}</td>`).join('')}
@@ -4447,7 +4492,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       });
 
       function openCardDetail(card, editBtn, detailWrap, e){
-        detailWrap.innerHTML = `<div class="expand-inner">${detailCardHtml(e)}</div>${deleteSectionHtml(e.nom, e.dateEntree, e.enArret, e.enConges)}<button type="button" class="collapse-detail-btn">▲ Masquer les vérifications</button>`;
+        detailWrap.innerHTML = `<div class="expand-inner">${detailCardHtml(e)}</div>${deleteSectionHtml(e.nom, e.dateEntree, e.arretEnCours, e.congesEnCours)}<button type="button" class="collapse-detail-btn">▲ Masquer les vérifications</button>`;
         detailWrap.style.display = 'block';
         editBtn.textContent = 'Masquer';
         wireSaveButtons(detailWrap);
@@ -4471,7 +4516,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         card.className = 'emp-card';
         card.innerHTML = `
           <div class="emp-card-head">
-            <div class="name">${displayName(e.nom)}${e.enArret ? ' <span class="arret-badge">🏥 Arrêt maladie</span>' : ''}${e.enConges ? ' <span class="arret-badge conges-badge">🌴 Congés payés</span>' : ''}</div>
+            <div class="name">${displayName(e.nom)}${e.arretEnCours ? ' <span class="arret-badge">🏥 Arrêt maladie' + periodeLib(e.enArretDebut, e.enArretFin) + '</span>' : ''}${e.congesEnCours ? ' <span class="arret-badge conges-badge">🌴 Congés payés' + periodeLib(e.enCongesDebut, e.enCongesFin) + '</span>' : ''}</div>
             <div class="anc">${e.dateEntree ? frDate(parseDate(e.dateEntree)) : ''}${e.ancienneteMois != null ? ' · ' + e.ancienneteMois + ' mois' : ''}</div>
           </div>
           <div class="emp-card-grid">
@@ -5068,7 +5113,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const detail = {};
     const libelles = {};
     TRAININGS_EQUIPIERS.concat(TRAININGS_GESTION).forEach(t => { libelles[t.key] = t.label; });
+    let absents = 0;
     all.forEach(e => {
+      if(e.absent){ absents++; return; } // en arrêt / congés : formations non comptées
       Object.keys(e.statuses || {}).forEach(k => {
         const lv = e.statuses[k] && e.statuses[k].level;
         if(lv !== 'red' && lv !== 'orange') return;
@@ -5101,7 +5148,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       ? coreIdx.reduce((sum,i) => sum + empR.filter(e => e.skills[i]).length / empR.length, 0) / coreIdx.length
       : 0;
 
-    return { restaurant: r, totalEmployees: empR.length, totalManagers: mgrR.length, total: all.length, red, orange, green, polyAvg, prodAvg, servAvg, detail };
+    return { restaurant: r, totalEmployees: empR.length, totalManagers: mgrR.length, total: all.length, red, orange, green, polyAvg, prodAvg, servAvg, detail, absents };
   }
 
   // ---- Comparatif d'une année sur l'autre (gérant) ----
@@ -8775,7 +8822,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const comptoirPostes = activePostes.filter(p => trackOf(p.label) === 'comptoir');
     const untrackedPostes = activePostes.filter(p => !trackOf(p.label)); // pas d'ordre imposé
 
-    const eligible = employees.filter(e => e.restaurant === currentRestaurant && !e.enArret && !e.enConges);
+    const eligible = employees.filter(e => e.restaurant === currentRestaurant && !e.absent);
 
     const needsByEmp = {};
     eligible.forEach(e => {
