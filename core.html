@@ -1865,7 +1865,7 @@
 <div class="modal-overlay" id="fbCritModal" style="display:none;">
   <div class="modal-card modal-card-wide" style="max-width:760px;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
-      <h3 style="margin-bottom:2px;">Modifier les critères du feedback</h3>
+      <h3 style="margin-bottom:2px;">Modifier la grille du feedback</h3>
       <button type="button" id="fbCedClose" style="appearance:none; border:none; background:none; font-size:20px; cursor:pointer; color:var(--ink-soft); line-height:1;">✕</button>
     </div>
     <p class="modal-sub">Renomme, ajoute, déplace ou supprime les critères. Ils sont propres à cette franchise. Les feedbacks déjà enregistrés gardent leur contenu : un critère supprimé reste lisible, affiché « critère supprimé ».</p>
@@ -3095,7 +3095,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
               'Le même résumé est aussi en haut de l\'évaluation annuelle, dans « 📝 Feedbacks des managers sur cette période ».',
               'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Tu le lis en un clic, puis tu écris ton commentaire avec tes propres mots : rien ne se remplit tout seul.',
               'Un manager ne peut modifier ou supprimer que ses propres feedbacks ; le gérant peut tous les modifier et les supprimer (bouton <strong>✏️ Modifier</strong> dans un feedback déplié).',
-              'Le <strong>gérant</strong> peut changer les critères avec <strong>⚙️ Critères</strong> : ajouter, renommer, réordonner ou supprimer. Ils sont propres à la franchise (les changer sur l\'une ne change rien sur l\'autre) et les feedbacks déjà enregistrés gardent leur contenu.',
+              'Le <strong>gérant</strong> peut modifier la grille (les critères) avec <strong>⚙️ Modifier la grille</strong> : ajouter, renommer, réordonner ou supprimer. Ils sont propres à la franchise (les changer sur l\'une ne change rien sur l\'autre) et les feedbacks déjà enregistrés gardent leur contenu.',
               'Le bouton <strong>🖨️ PDF</strong> sort une page prête à imprimer (ou à enregistrer en PDF) avec le résumé du formateur choisi.',
             ])
             + sub('Utiliser l\'onglet')
@@ -6786,7 +6786,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     document.getElementById('fbCount').textContent = vus.length;
     const tools = document.getElementById('fbTools');
     const peutCopier = !!(fbFiltre && vus.length);
-    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (isGerant ? ' <button type="button" id="fbCritBtn">⚙️ Critères</button>' : '') + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (isGerant ? ' <button type="button" id="fbCritBtn">⚙️ Modifier la grille</button>' : '') + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
     const critB = document.getElementById('fbCritBtn'); if(critB) critB.addEventListener('click', fbOuvrirCriteres);
     const pdfB = document.getElementById('fbPdf');
     if(pdfB && peutCopier) pdfB.addEventListener('click', () => fbPdf(fbFiltre, fbAn, fbPer));
