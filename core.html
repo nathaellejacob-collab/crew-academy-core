@@ -6786,7 +6786,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     document.getElementById('fbCount').textContent = vus.length;
     const tools = document.getElementById('fbTools');
     const peutCopier = !!(fbFiltre && vus.length);
-    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (isGerant ? ' <button type="button" id="fbCritBtn">⚙️ Modifier la grille</button>' : '') + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (isGerant ? ' <button type="button" id="fbCritBtn">⚙️ Modifier la grille</button>' : '');
     const critB = document.getElementById('fbCritBtn'); if(critB) critB.addEventListener('click', fbOuvrirCriteres);
     const pdfB = document.getElementById('fbPdf');
     if(pdfB && peutCopier) pdfB.addEventListener('click', () => fbPdf(fbFiltre, fbAn, fbPer));
