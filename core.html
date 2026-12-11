@@ -496,7 +496,9 @@
   .fb-item > summary > span:nth-child(2){font-size:12px; background:#f0eee6; border-radius:999px; padding:2px 9px; color:var(--ink);}
   .fb-dots{margin-left:auto; display:inline-flex; gap:5px;} .fb-dots i{font-style:normal; font-size:11px; font-weight:800; min-width:18px; text-align:center; padding:1px 7px; border-radius:999px; color:#fff;} .fb-dots .d-p{background:#2e8b57;} .fb-dots .d-n{background:#d9261c;}
   .fb-item .fb-it-body{padding:2px 16px 12px; font-size:13px; line-height:1.55;}
+  .fb-edit{border:none; background:none; color:var(--navy-2,#1e3a5f); cursor:pointer; font:inherit; font-size:12px; font-weight:700; padding:0;}
   .fb-del{border:none; background:none; color:var(--red); cursor:pointer; font:inherit; font-size:12px; font-weight:700; padding:0;}
+  @media (max-width:640px){ .fb-in, .fb-filtres select{font-size:16px;} .fb-pick span{min-height:44px; display:flex !important; align-items:center; justify-content:center;} .fb-actions button, .fb-tools button{min-height:44px;} .fb-actions{display:grid; grid-template-columns:1fr; gap:8px;} .fb-three{grid-template-columns:1fr;} .fb-meta{grid-template-columns:1fr;} .fb-item > summary{padding:13px 14px;} .fb-edit, .fb-del{min-height:40px;} }
   @media (max-width:640px){ .fb-nota{width:100%; flex-wrap:nowrap; gap:4px;} .fb-pick{flex:1;} .fb-pick span{display:block; text-align:center; padding:6px 4px; font-size:11.5px; white-space:nowrap;} .fb-head .fb-new{margin-left:0;} }
   .guide-section-header{
     border-radius:8px; padding:9px 14px; color:#fff; font-weight:700; font-size:14px;
@@ -6551,9 +6553,21 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       </div>
       <div class="fb-actions"><button type="button" class="fb-save" id="fbSave">💾 Enregistrer le feedback</button><button type="button" id="fbCancel">Annuler</button></div>`;
   }
-  function fbOpenForm(){
+  function fbOpenForm(edit){
     const w = document.getElementById('fbFormWrap');
+    if(edit && !(edit && edit.id)) edit = null;
     w.innerHTML = fbFormHtml(); w.style.display = '';
+    if(edit){
+      const sel = document.getElementById('fbNom');
+      if(![...sel.options].some(o => o.value === edit.nom)) sel.insertAdjacentHTML('beforeend', `<option value="${fbEsc(edit.nom)}">${fbEsc(displayName(edit.nom))}</option>`);
+      sel.value = edit.nom; sel.disabled = true;
+      document.getElementById('fbQuand').value = /T/.test(edit.quand) ? edit.quand : edit.quand + 'T00:00';
+      document.getElementById('fbZone').value = edit.zone || '';
+      (edit.obs || []).forEach((o, i) => { if(!o || !o.n) return; const r = w.querySelector('input[name=fbn' + i + '][value=' + o.n + ']'); const ta = w.querySelector('.fb-obs[data-i="' + i + '"]'); if(r) r.checked = true; if(ta && o.n !== 'o'){ ta.style.display = ''; ta.value = o.t || ''; } });
+      document.getElementById('fbConstat').value = edit.constat || ''; document.getElementById('fbFort').value = edit.fort || ''; document.getElementById('fbAxe').value = edit.axe || ''; document.getElementById('fbDeadline').value = edit.deadline || '';
+      document.getElementById('fbSave').textContent = '💾 Enregistrer les modifications';
+      w.insertAdjacentHTML('afterbegin', '<p style="margin:0 0 10px;padding:8px 12px;background:#fff4cc;border-left:4px solid #ffc72c;border-radius:8px;font-size:13px;"><b>✏️ Tu modifies un feedback</b> du ' + fbFrQuand(edit.quand) + '. Le formateur ne peut pas être changé : pour un autre formateur, crée un nouveau feedback.</p>');
+    }
     w.querySelectorAll('.fb-crit').forEach((row, i) => {
       const ta = row.querySelector('.fb-obs');
       row.querySelectorAll('input[type=radio]').forEach(r => r.addEventListener('change', () => {
@@ -6580,6 +6594,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         alert('Impossible d’enregistrer : un simple « oui » ou « non » ne passe pas.\nPour chaque critère coché, écris un vrai fait : ce que tu as vu ou entendu, avec une phrase.\nSi tu n’as rien à dire, choisis « Non observé ».\n\nÀ compléter : critère ' + manque.map(i => (i + 1)).join(', '));
         w.querySelector('.fb-manque').scrollIntoView({ behavior:'smooth', block:'center' }); return;
       }
+      if(edit) fb.id = edit.id;
       save.disabled = true;
       const d = await fbAppel({ sheet:'save_feedback_formateur', feedback: fb });
       if(!d){ save.disabled = false; return; }
@@ -6587,13 +6602,45 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       fbAn = fb.quand.slice(0, 4); { const mo = parseInt(fb.quand.slice(5, 7), 10); fbPer = mo <= 3 ? 't1' : mo <= 6 ? 't2' : mo <= 9 ? 't3' : 't4'; }
       w.style.display = 'none'; w.innerHTML = '';
       fbRender();
-      const c = document.getElementById('fbCount'); const ancien = document.getElementById('fbOk'); if(ancien) ancien.remove(); if(c) c.insertAdjacentHTML('afterend', ' <span id="fbOk" style="color:var(--green);font-weight:800;">✓ Feedback enregistré</span>');
+      const c = document.getElementById('fbCount'); const ancien = document.getElementById('fbOk'); if(ancien) ancien.remove(); if(c) c.insertAdjacentHTML('afterend', ' <span id="fbOk" style="color:var(--green);font-weight:800;">' + (edit ? '✓ Feedback modifié' : '✓ Feedback enregistré') + '</span>');
       setTimeout(() => { const o = document.getElementById('fbOk'); if(o) o.remove(); }, 4000);
     });
     document.getElementById('fbCancel').addEventListener('click', () => { w.style.display = 'none'; w.innerHTML = ''; });
     w.scrollIntoView({ behavior:'smooth', block:'nearest' });
   }
 
+  // PDF d'une page : résumé d'un formateur pour l'entretien (impression → « Enregistrer au format PDF »).
+  function fbPdf(nom, annee, per){
+    const r = fbResumeDe(nom, annee, per);
+    if(!r) return;
+    const win = window.open('', '_blank');
+    if(!win){ alert('Autorise les fenêtres pop-up pour ce site, puis réessaie.'); return; }
+    const dd = x => fbFrDate(x.d).slice(0, 5);
+    const li = (arr, f) => arr.length ? '<ul>' + arr.slice().reverse().map(f).join('') + '</ul>' : '<p class="vide">Rien sur cette période.</p>';
+    const crit = r.crit.filter(c => c.items.some(x => x.t)).map(c => `<div class="cr"><b>${fbEsc(c.titre)}</b> <span class="p">${c.p} positif${c.p > 1 ? 's' : ''}</span> <span class="n">${c.ng} à améliorer</span><ul>${c.items.filter(x => x.t).slice().reverse().map(x => `<li class="${x.n === 'p' ? 'p' : 'n'}"><i>${dd(x)}</i> ${fbEsc(x.t)}</li>`).join('')}</ul></div>`).join('');
+    const nomA = displayName(nom), perL = FB_PER[per].lab + ' ' + annee;
+    win.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Feedbacks — ${fbEsc(nomA)} — ${fbEsc(perL)}</title><style>
+      @page{ size:A4; margin:12mm; }
+      body{ font-family:Arial,Helvetica,sans-serif; color:#222; font-size:11px; line-height:1.4; }
+      h1{ font-size:17px; margin:0 0 2px; } .rule{ height:4px; background:#ffc72c; margin:6px 0 8px; border-radius:2px; }
+      .meta{ font-size:11px; color:#555; margin-bottom:8px; }
+      h2{ font-size:12px; margin:10px 0 4px; padding:4px 8px; border-radius:6px; color:#fff; }
+      h2.f{ background:#1b7a3d; } h2.a{ background:#b86e00; } h2.c{ background:#27251f; }
+      ul{ margin:2px 0 4px; padding-left:16px; } li{ margin-bottom:2px; } li i{ font-style:normal; font-weight:700; color:#555; }
+      li.p{ color:#14532d; } li.n{ color:#7c2d12; }
+      .cr{ margin-bottom:5px; page-break-inside:avoid; } .cr .p{ color:#1b7a3d; font-weight:700; margin-left:6px; } .cr .n{ color:#c0392b; font-weight:700; margin-left:6px; }
+      .vide{ color:#888; font-style:italic; margin:2px 0; } .late{ color:#c0392b; font-weight:700; }
+      .foot{ margin-top:10px; font-size:9.5px; color:#888; }
+    </style></head><body>
+      <h1>Feedbacks des managers — ${fbEsc(nomA)}</h1><div class="rule"></div>
+      <div class="meta">${fbEsc(currentRestaurant)} · ${fbEsc(perL)} · ${r.L.length} feedback${r.L.length > 1 ? 's' : ''} du ${fbFrDate(r.premier)} au ${fbFrDate(r.dernier)}</div>
+      <h2 class="f">Points forts</h2>${li(r.forts, x => `<li><i>${dd(x)}</i> ${fbEsc(x.t)}</li>`)}
+      <h2 class="a">Axes d’amélioration</h2>${li(r.axes, x => `<li><i>${dd(x)}</i> ${fbEsc(x.t)}${x.dl ? ` — <span class="${x.retard ? 'late' : ''}">deadline ${fbFrDate(x.dl)}${x.retard ? ' (dépassée)' : ''}</span>` : ''}</li>`)}
+      <h2 class="c">Par critère</h2>${crit || '<p class="vide">Aucun critère renseigné.</p>'}
+      <div class="foot">Édité le ${fbFrDate(fbAujourdhui())}</div>
+    </body></html>`);
+    win.document.close(); win.focus(); setTimeout(() => win.print(), 300);
+  }
   // Résumé d'un formateur : tout ce qui est utile pour son bilan / son évaluation.
   function fbResumeDe(nom, annee, per){
     const L = fbList.filter(f => f.nom === nom && fbDansPeriode(f, annee, per)).sort((a, b) => a.quand.localeCompare(b.quand));
@@ -6671,7 +6718,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     document.getElementById('fbCount').textContent = vus.length;
     const tools = document.getElementById('fbTools');
     const peutCopier = !!(fbFiltre && vus.length);
-    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button>' + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    const pdfB = document.getElementById('fbPdf');
+    if(pdfB && peutCopier) pdfB.addEventListener('click', () => fbPdf(fbFiltre, fbAn, fbPer));
     const cp = document.getElementById('fbCopy');
     if(cp && peutCopier) cp.addEventListener('click', async () => {
       const t = 'Fais-moi un résumé de ces feedbacks de managers sur un formateur : ses points forts, ses axes de progrès et l’évolution sur la période.\n\n' + fbResumeTexte(fbFiltre, fbAn, fbPer);
@@ -6704,9 +6753,10 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           </div>` : ''}
           ${f.obs.map((o, i) => o && (o.n === 'p' || o.n === 'n') ? `<div class="fb-an-crit"><div class="fb-an-t">${i + 1}. ${fbEsc(FB_CRIT[i] ? FB_CRIT[i][0] : '')}</div><div class="fb-an-chips"><span class="fb-chip fb-chip-${o.n}">${fbNl(o.t)}</span></div></div>` : '').join('')}
           ${(() => { const no = f.obs.map((o, i) => o && o.n === 'o' ? i + 1 : 0).filter(Boolean); return no.length ? `<div class="fb-no">Non observé : critère${no.length > 1 ? 's' : ''} ${no.join(', ')}</div>` : ''; })()}
-          ${peutSuppr ? `<div style="margin-top:8px;"><button type="button" class="fb-del" data-id="${fbEsc(f.id)}">🗑️ Supprimer ce feedback</button></div>` : ''}
+          ${peutSuppr ? `<div style="margin-top:10px;display:flex;gap:18px;"><button type="button" class="fb-edit" data-id="${fbEsc(f.id)}">✏️ Modifier</button><button type="button" class="fb-del" data-id="${fbEsc(f.id)}">🗑️ Supprimer ce feedback</button></div>` : ''}
         </div></details>`;
     }).join('');
+    lw.querySelectorAll('.fb-edit').forEach(b => b.addEventListener('click', () => { const f = fbList.find(x => x.id === b.dataset.id); if(f) fbOpenForm(f); }));
     lw.querySelectorAll('.fb-del').forEach(b => b.addEventListener('click', async () => {
       if(!window.confirm('Supprimer ce feedback ?\n\nCette action est définitive.')) return;
       const d = await fbAppel({ sheet:'delete_feedback_formateur', id: b.dataset.id });
