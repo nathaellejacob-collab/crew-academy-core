@@ -198,7 +198,7 @@
   .rz-opt-X input:checked + span, .rz-opt-SO input:checked + span{background:#8a8f98;}
   /* ---- Style des grilles de certification (vert foncé, filet jaune, lignes zébrées) ---- */
   #rzEdTitle,#rzGridTitle{background:#1e5c3a; color:#fff; padding:12px 20px; border-radius:14px; flex:1; font-size:20px;}
-  #rzEditModal .modal-card > div:first-child,#rzGridModal .modal-card > div:first-child{border-bottom:4px solid #ffc72c; padding-bottom:10px; margin-bottom:10px; align-items:center;}
+  #fbCritModal .modal-card > div:first-child,#rzEditModal .modal-card > div:first-child,#rzGridModal .modal-card > div:first-child{border-bottom:4px solid #ffc72c; padding-bottom:10px; margin-bottom:10px; align-items:center;}
   .rz-sec{border:none; border-radius:0; margin-top:20px; overflow:visible;}
   .rz-sec-head{background:#1e5c3a; border-radius:12px; padding:10px 16px; box-shadow:0 4px 0 #ffc72c; margin-bottom:12px;}
   .rz-sec-head h4{color:#fff; font-size:14px;} .rz-sec-head .action-pill{background:#fff;}
@@ -496,6 +496,9 @@
   .fb-item > summary > span:nth-child(2){font-size:12px; background:#f0eee6; border-radius:999px; padding:2px 9px; color:var(--ink);}
   .fb-dots{margin-left:auto; display:inline-flex; gap:5px;} .fb-dots i{font-style:normal; font-size:11px; font-weight:800; min-width:18px; text-align:center; padding:1px 7px; border-radius:999px; color:#fff;} .fb-dots .d-p{background:#2e8b57;} .fb-dots .d-n{background:#d9261c;}
   .fb-item .fb-it-body{padding:2px 16px 12px; font-size:13px; line-height:1.55;}
+  .fb-ced{display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid var(--line);} .fb-ced-n{flex:none; width:24px; height:24px; border-radius:50%; background:#d9261c; color:#fff; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center;}
+  .fb-ced-f{flex:1; display:grid; gap:6px;} .fb-ced-f [data-f=titre]{font-weight:800;} .fb-ced-f [data-f=precision]{font-size:13px; color:var(--ink-soft,#666);} .fb-ced-b{display:flex; gap:4px;} .fb-ced-b button{appearance:none; border:1px solid var(--line); background:#fff; border-radius:8px; cursor:pointer; padding:6px 9px; font-size:13px; min-width:34px; min-height:34px;} .fb-ced-b button:disabled{opacity:.35; cursor:default;}
+  @media (max-width:640px){ .fb-ced{flex-wrap:wrap;} .fb-ced-f{flex-basis:calc(100% - 40px);} .fb-ced-b{margin-left:34px;} }
   .fb-edit{border:none; background:none; color:var(--navy-2,#1e3a5f); cursor:pointer; font:inherit; font-size:12px; font-weight:700; padding:0;}
   .fb-del{border:none; background:none; color:var(--red); cursor:pointer; font:inherit; font-size:12px; font-weight:700; padding:0;}
   @media (max-width:640px){ .fb-in, .fb-filtres select{font-size:16px;} .fb-pick span{min-height:44px; display:flex !important; align-items:center; justify-content:center;} .fb-actions button, .fb-tools button{min-height:44px;} .fb-actions{display:grid; grid-template-columns:1fr; gap:8px;} .fb-three{grid-template-columns:1fr;} .fb-meta{grid-template-columns:1fr;} .fb-item > summary{padding:13px 14px;} .fb-edit, .fb-del{min-height:40px;} }
@@ -1859,6 +1862,17 @@
   </div>
 </section>
 
+<div class="modal-overlay" id="fbCritModal" style="display:none;">
+  <div class="modal-card modal-card-wide" style="max-width:760px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
+      <h3 style="margin-bottom:2px;">Modifier les critères du feedback</h3>
+      <button type="button" id="fbCedClose" style="appearance:none; border:none; background:none; font-size:20px; cursor:pointer; color:var(--ink-soft); line-height:1;">✕</button>
+    </div>
+    <p class="modal-sub">Renomme, ajoute, déplace ou supprime les critères. Ils sont propres à cette franchise. Les feedbacks déjà enregistrés gardent leur contenu : un critère supprimé reste lisible, affiché « critère supprimé ».</p>
+    <div id="fbCedBody"></div>
+    <div class="modal-actions"><button type="button" id="fbCedAdd" style="background:transparent;border:1px solid var(--line);color:var(--ink);">➕ Ajouter un critère</button><button type="button" id="fbCedReset" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);margin-right:auto;">↺ Critères d'origine</button><button type="button" id="fbCedCancel" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);">Annuler</button><button type="button" id="fbCedSave" style="background:var(--navy);border:none;color:#fff;">Enregistrer les critères</button></div>
+  </div>
+</div>
 <div class="modal-overlay" id="rzEditModal" style="display:none;">
   <div class="modal-card modal-card-wide" style="max-width:980px;">
     <div style="display:flex; justify-content:space-between; align-items:center; gap:12px;">
@@ -3072,7 +3086,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             + para('Tout en haut de l\'onglet, la carte rouge <strong>« Feedback du manager au formateur »</strong> sert à noter un feedback dès qu\'on le fait : elle te donnera la matière des bilans et des évaluations. Elle est ouverte aux managers comme au gérant.')
             + steps([
               'Clique <strong>➕ Nouveau feedback</strong>, choisis le <strong>formateur observé</strong> (la date et l\'heure sont déjà remplies) et indique le poste ou la zone.',
-              'Pour chacun des 7 critères, tous préréglés sur « <strong>➖ Non observé</strong> », ne touche qu\'à ceux que tu as vus : <strong>👍 Positif</strong> ou <strong>👎 À améliorer</strong>, avec <strong>obligatoirement un fait</strong> : ce que tu as vu ou entendu. Un simple « oui » ou « non » est refusé : si tu n\'as rien à dire, choisis « Non observé ». Sans vrai fait, le feedback ne s\'enregistre pas et un message te dit quel critère compléter.',
+              'Pour chacun des critères, tous préréglés sur « <strong>➖ Non observé</strong> », ne touche qu\'à ceux que tu as vus : <strong>👍 Positif</strong> ou <strong>👎 À améliorer</strong>, avec <strong>obligatoirement un fait</strong> : ce que tu as vu ou entendu. Un simple « oui » ou « non » est refusé : si tu n\'as rien à dire, choisis « Non observé ». Sans vrai fait, le feedback ne s\'enregistre pas et un message te dit quel critère compléter.',
               'Complète <strong>Mon feedback au formateur</strong> : le constat du formateur, <strong>un point fort avec un fait</strong>, <strong>un axe d\'amélioration</strong> avec sa <strong>deadline</strong>. Il faut au moins un critère ou une de ces cases.',
               'Clique <strong>💾 Enregistrer le feedback</strong>.',
             ])
@@ -3080,7 +3094,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             + list([
               'Le même résumé est aussi en haut de l\'évaluation annuelle, dans « 📝 Feedbacks des managers sur cette période ».',
               'Dans la grille d\'un trimestre ou du bilan de juillet, sous chaque ligne liée à un critère, tu vois ce que les managers ont écrit. Tu le lis en un clic, puis tu écris ton commentaire avec tes propres mots : rien ne se remplit tout seul.',
-              'Un manager ne peut supprimer que ses propres feedbacks ; le gérant peut tous les supprimer.',
+              'Un manager ne peut modifier ou supprimer que ses propres feedbacks ; le gérant peut tous les modifier et les supprimer (bouton <strong>✏️ Modifier</strong> dans un feedback déplié).',
+              'Le <strong>gérant</strong> peut changer les critères avec <strong>⚙️ Critères</strong> : ajouter, renommer, réordonner ou supprimer. Ils sont propres à la franchise (les changer sur l\'une ne change rien sur l\'autre) et les feedbacks déjà enregistrés gardent leur contenu.',
+              'Le bouton <strong>🖨️ PDF</strong> sort une page prête à imprimer (ou à enregistrer en PDF) avec le résumé du formateur choisi.',
             ])
             + sub('Utiliser l\'onglet')
             + steps([
@@ -6504,15 +6520,17 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   }
 
   // ---------------- Feedback du manager au formateur ----------------
-  const FB_CRIT = [
-    ['Coache et motive les équipiers', 'Leadership et dynamisme : booste l’équipe, reste calme face à l’imprévu'],
-    ['Est exemplaire sur le respect des procédures', 'Et les fait respecter autour de lui'],
-    ['Fait respecter la sécurité alimentaire et la propreté', 'Timers en cuisine, nettoyage au fur et à mesure pendant le rush'],
-    ['Prend des initiatives de formation', 'Dès que l’activité est calme, sans planning ; suivis à 4 semaines et 60 jours'],
-    ['Donne du feedback aux équipiers', 'À chaque équipier qui quitte sa zone, à son départ'],
-    ['Communique de façon adaptée', 'Participative ou directive, reconnaissance positive pendant le rush, point avec le manager'],
-    ['A une vraie culture du service', 'Comptoir, prise de commande : il le fait et le fait appliquer'],
+  const FB_CRIT_DEFAUT = [
+    ['Coache et motive les équipiers', 'Leadership et dynamisme : booste l’équipe, reste calme face à l’imprévu', 'c1'],
+    ['Est exemplaire sur le respect des procédures', 'Et les fait respecter autour de lui', 'c2'],
+    ['Fait respecter la sécurité alimentaire et la propreté', 'Timers en cuisine, nettoyage au fur et à mesure pendant le rush', 'c3'],
+    ['Prend des initiatives de formation', 'Dès que l’activité est calme, sans planning ; suivis à 4 semaines et 60 jours', 'c4'],
+    ['Donne du feedback aux équipiers', 'À chaque équipier qui quitte sa zone, à son départ', 'c5'],
+    ['Communique de façon adaptée', 'Participative ou directive, reconnaissance positive pendant le rush, point avec le manager', 'c6'],
+    ['A une vraie culture du service', 'Comptoir, prise de commande : il le fait et le fait appliquer', 'c7'],
   ];
+  let FB_CRIT = FB_CRIT_DEFAUT.slice();
+
   // Mêmes périodes que les bilans du site : trimestres civils, bilan de juillet (T1 + T2), évaluation annuelle (année entière).
   const FB_PER = { t1:{lab:'1er trimestre (T1)', m:[1,3]}, t2:{lab:'2e trimestre (T2)', m:[4,6]}, bilan:{lab:'Bilan de juillet (T1 + T2)', m:[1,6]}, t3:{lab:'3e trimestre (T3)', m:[7,9]}, t4:{lab:'4e trimestre (T4)', m:[10,12]}, annuel:{lab:'Évaluation annuelle (année entière)', m:[1,12]} };
   const FB_PER_ORDRE = ['annuel', 't1', 't2', 'bilan', 't3', 't4'];
@@ -6524,6 +6542,23 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   const fbFrQuand = q => { const d = fbFrDate(q), h = /T(\d{2}:\d{2})/.exec(q || ''); return d ? d + (h ? ' à ' + h[1] : '') : '—'; };
   const fbNow = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); };
   const fbAujourdhui = () => fbNow().slice(0, 10);
+
+  // Reçoit les feedbacks et les critères de la franchise ; aligne chaque feedback sur les critères actuels (par identifiant).
+  function fbReceive(d){
+    if(d && d.criteres && d.criteres.length) FB_CRIT = d.criteres.map(c => [c.titre, c.precision || '', c.id]);
+    const ids = FB_CRIT.map(c => c[2]);
+    fbList = ((d && d.feedbacks) || []).map(f => {
+      const raw = Array.isArray(f.obs) ? f.obs : [], par = {};
+      raw.forEach(o => { if(o && o.k) par[o.k] = o; });
+      return Object.assign({}, f, { obs: FB_CRIT.map(c => par[c[2]] || { n:'', t:'' }), orph: raw.filter(o => o && o.k && ids.indexOf(o.k) < 0 && (o.n === 'p' || o.n === 'n')) });
+    });
+  }
+  // Critères supprimés depuis : leurs feedbacks restent lisibles sous leur ancien titre.
+  function fbOrphCrit(L){
+    const g = {};
+    L.forEach(f => (f.orph || []).forEach(o => { (g[o.k] = g[o.k] || { titre: (o.c || 'Critère supprimé') + ' (critère supprimé)', items: [] }).items.push({ d: f.quand, t: o.t, n: o.n, par: f.par }); }));
+    return Object.keys(g).map(k => { const c = g[k]; return { titre: c.titre, items: c.items, p: c.items.filter(x => x.n === 'p').length, ng: c.items.filter(x => x.n === 'n').length, no: 0 }; });
+  }
 
   async function fbAppel(corps){
     try{
@@ -6581,7 +6616,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const save = document.getElementById('fbSave');
     if(save) save.addEventListener('click', async () => {
       const fb = { nom: document.getElementById('fbNom').value, quand: document.getElementById('fbQuand').value, zone: document.getElementById('fbZone').value.trim(),
-        obs: FB_CRIT.map((c, i) => { const r = w.querySelector('input[name=fbn' + i + ']:checked'); return { n: r ? r.value : 'o', t: w.querySelector('.fb-obs[data-i="' + i + '"]').value.trim() }; }), constat: document.getElementById('fbConstat').value.trim(), fort: document.getElementById('fbFort').value.trim(),
+        obs: FB_CRIT.map((c, i) => { const r = w.querySelector('input[name=fbn' + i + ']:checked'); return { k: c[2], c: c[0], n: r ? r.value : 'o', t: w.querySelector('.fb-obs[data-i="' + i + '"]').value.trim() }; }), constat: document.getElementById('fbConstat').value.trim(), fort: document.getElementById('fbFort').value.trim(),
         axe: document.getElementById('fbAxe').value.trim(), deadline: document.getElementById('fbDeadline').value };
       if(!fb.nom){ alert('Choisis le formateur observé.'); return; }
       if(!fb.quand){ alert('Indique la date et l’heure.'); return; }
@@ -6598,7 +6633,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       save.disabled = true;
       const d = await fbAppel({ sheet:'save_feedback_formateur', feedback: fb });
       if(!d){ save.disabled = false; return; }
-      fbList = d.feedbacks || []; fbFiltre = fb.nom;
+      fbReceive(d); fbFiltre = fb.nom;
       fbAn = fb.quand.slice(0, 4); { const mo = parseInt(fb.quand.slice(5, 7), 10); fbPer = mo <= 3 ? 't1' : mo <= 6 ? 't2' : mo <= 9 ? 't3' : 't4'; }
       w.style.display = 'none'; w.innerHTML = '';
       fbRender();
@@ -6609,6 +6644,39 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     w.scrollIntoView({ behavior:'smooth', block:'nearest' });
   }
 
+  // Éditeur des critères (gérant) : fenêtre comme les grilles ; propre à cette franchise.
+  function fbOuvrirCriteres(){
+    const M = document.getElementById('fbCritModal'), w = document.getElementById('fbCedBody');
+    let rows = FB_CRIT.map(c => ({ id: c[2], titre: c[0], precision: c[1] }));
+    const sync = () => w.querySelectorAll('.fb-ced').forEach(el => { const r = rows[+el.dataset.i]; if(r){ r.titre = el.querySelector('[data-f=titre]').value; r.precision = el.querySelector('[data-f=precision]').value; } });
+    const close = () => { M.style.display = 'none'; w.innerHTML = ''; };
+    const draw = () => {
+      w.innerHTML = rows.map((r, i) => `<div class="fb-ced" data-i="${i}"><div class="fb-ced-n">${i + 1}</div><div class="fb-ced-f"><input class="fb-in" data-f="titre" maxlength="120" placeholder="Titre du critère" value="${fbEsc(r.titre)}"><input class="fb-in" data-f="precision" maxlength="200" placeholder="Précision (facultatif)" value="${fbEsc(r.precision)}"></div><div class="fb-ced-b"><button type="button" data-a="up"${i === 0 ? ' disabled' : ''} aria-label="Monter">↑</button><button type="button" data-a="down"${i === rows.length - 1 ? ' disabled' : ''} aria-label="Descendre">↓</button><button type="button" data-a="del" aria-label="Supprimer">🗑️</button></div></div>`).join('');
+      w.querySelectorAll('.fb-ced [data-a]').forEach(b => b.addEventListener('click', () => {
+        sync(); const i = +b.closest('.fb-ced').dataset.i, a = b.dataset.a;
+        if(a === 'up' && i > 0) rows.splice(i - 1, 0, rows.splice(i, 1)[0]);
+        else if(a === 'down' && i < rows.length - 1) rows.splice(i + 1, 0, rows.splice(i, 1)[0]);
+        else if(a === 'del'){ if(rows.length <= 1){ alert('Il faut garder au moins un critère.'); return; } if(!window.confirm('Supprimer ce critère ?\n\nLes feedbacks déjà enregistrés le gardent, affiché comme « critère supprimé ».')) return; rows.splice(i, 1); }
+        draw();
+      }));
+    };
+    const on = (id, fn) => { const o = document.getElementById(id), n = o.cloneNode(true); o.parentNode.replaceChild(n, o); n.addEventListener('click', fn); return n; };
+    on('fbCedClose', close); on('fbCedCancel', close);
+    on('fbCedAdd', () => { sync(); if(rows.length >= 15){ alert('15 critères au maximum.'); return; } rows.push({ id: '', titre: '', precision: '' }); draw(); const ti = w.querySelectorAll('[data-f=titre]'); ti[ti.length - 1].focus(); w.scrollTop = w.scrollHeight; });
+    on('fbCedReset', () => { if(!window.confirm('Revenir aux 7 critères d\'origine ? Tes modifications non enregistrées seront perdues.')) return; rows = FB_CRIT_DEFAUT.map(c => ({ id: c[2], titre: c[0], precision: c[1] })); draw(); });
+    on('fbCedSave', async () => {
+      sync();
+      const vide = rows.findIndex(r => !r.titre.trim());
+      if(vide >= 0){ alert('Le critère ' + (vide + 1) + ' n’a pas de titre.'); return; }
+      const b = document.getElementById('fbCedSave'); b.disabled = true;
+      const d = await fbAppel({ sheet:'save_feedback_criteres', criteres: rows.map(r => ({ id: r.id, titre: r.titre.trim(), precision: r.precision.trim() })) });
+      if(!d){ b.disabled = false; return; }
+      fbReceive(d); close(); fbRender();
+      const c = document.getElementById('fbCount'); const an = document.getElementById('fbOk'); if(an) an.remove(); if(c) c.insertAdjacentHTML('afterend', ' <span id="fbOk" style="color:var(--green);font-weight:800;">✓ Critères enregistrés</span>');
+      setTimeout(() => { const o = document.getElementById('fbOk'); if(o) o.remove(); }, 4000);
+    });
+    draw(); M.style.display = 'flex';
+  }
   // PDF d'une page : résumé d'un formateur pour l'entretien (impression → « Enregistrer au format PDF »).
   function fbPdf(nom, annee, per){
     const r = fbResumeDe(nom, annee, per);
@@ -6650,7 +6718,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       forts: L.filter(f => f.fort).map(f => ({ d: f.quand, t: f.fort, par: f.par })),
       axes: L.filter(f => f.axe).map(f => ({ d: f.quand, t: f.axe, dl: f.deadline, retard: !!f.deadline && f.deadline < auj, par: f.par })),
       crit: FB_CRIT.map((c, i) => { const items = L.filter(f => f.obs[i] && f.obs[i].n && f.obs[i].n !== 'o').map(f => ({ d: f.quand, t: f.obs[i].t, n: f.obs[i].n, par: f.par }));
-        return { titre: c[0], items, p: items.filter(x => x.n === 'p').length, ng: items.filter(x => x.n === 'n').length, no: L.filter(f => f.obs[i] && f.obs[i].n === 'o').length }; }).filter(c => c.items.length || c.no) };
+        return { titre: c[0], items, p: items.filter(x => x.n === 'p').length, ng: items.filter(x => x.n === 'n').length, no: L.filter(f => f.obs[i] && f.obs[i].n === 'o').length }; }).filter(c => c.items.length || c.no).concat(fbOrphCrit(L)) };
   }
   // Affiche les n plus récents ; le reste est dans un « voir les k autres » (utile quand il y a beaucoup de feedbacks).
   function fbPlus(rows, n){
@@ -6673,9 +6741,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       ${cr.map(c => { const np = c.items.filter(x => x.n === 'p').length, nn = c.items.length - np; return `<div class="fb-an-crit"><div class="fb-an-t">${fbEsc(c.titre)} <span class="fb-cnt">${np ? `<span class="fb-chip fb-chip-p">${np} positif${np > 1 ? 's' : ''}</span>` : ''}${nn ? `<span class="fb-chip fb-chip-n">${nn} à améliorer</span>` : ''}</span></div><div class="fb-an-chips">${fbPlus(c.items.map(chip), 0)}</div></div>`; }).join('')}
     </div></details>`;
   }
-  // Lien entre les lignes d'une grille d'évaluation et les 7 critères de la fiche feedback (par mots-clés, car la grille est modifiable).
-  const FB_LIEN = [[1, /respect des proc[eé]dures/i], [2, /s[eé]curit[eé] alimentaire|propret|nettoyage/i], [6, /culture|comptoir|prise de commande/i], [4, /fe+a?d?back/i], [5, /communi|reconnaissance/i], [3, /initiative|suivis?|formations?/i], [0, /coach|motive|leadership|dynamisme|stress|inatt?endu/i]];
-  function fbCritDe(texte){ const m = FB_LIEN.find(x => x[1].test(texte)); return m ? m[0] : -1; }
+  // Lien entre les lignes d'une grille d'évaluation et les critères d'origine de la fiche feedback (par mots-clés, car la grille est modifiable).
+  const FB_LIEN = [['c2', /respect des proc[eé]dures/i], ['c3', /s[eé]curit[eé] alimentaire|propret|nettoyage/i], ['c7', /culture|comptoir|prise de commande/i], ['c5', /fe+a?d?back/i], ['c6', /communi|reconnaissance/i], ['c4', /initiative|suivis?|formations?/i], ['c1', /coach|motive|leadership|dynamisme|stress|inatt?endu/i]];
+  function fbCritDe(texte){ const m = FB_LIEN.find(x => x[1].test(texte)); return m ? FB_CRIT.findIndex(c => c[2] === m[0]) : -1; }
   function fbHint(nom, annee, per, texte, cible, cle, ro){
     const ci = fbCritDe(texte); if(ci < 0) return '';
     const r = fbResumeDe(nom, annee, per); if(!r) return '';
@@ -6718,7 +6786,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     document.getElementById('fbCount').textContent = vus.length;
     const tools = document.getElementById('fbTools');
     const peutCopier = !!(fbFiltre && vus.length);
-    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    tools.innerHTML = '<button type="button" id="fbCopy"' + (peutCopier ? '' : ' disabled') + '>📋 Copier le résumé</button> <button type="button" id="fbPdf"' + (peutCopier ? '' : ' disabled') + '>🖨️ PDF</button>' + (isGerant ? ' <button type="button" id="fbCritBtn">⚙️ Critères</button>' : '') + (peutCopier ? '' : '<small class="fb-tool-note">' + (fbFiltre ? 'Aucun feedback sur cette période' : 'Choisis un formateur') + '</small>');
+    const critB = document.getElementById('fbCritBtn'); if(critB) critB.addEventListener('click', fbOuvrirCriteres);
     const pdfB = document.getElementById('fbPdf');
     if(pdfB && peutCopier) pdfB.addEventListener('click', () => fbPdf(fbFiltre, fbAn, fbPer));
     const cp = document.getElementById('fbCopy');
@@ -6751,6 +6820,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
             ${f.fort ? `<div class="fb-an-col fb-an-f"><h6>Point fort</h6>${fbNl(f.fort)}</div>` : ''}
             ${f.axe ? `<div class="fb-an-col fb-an-a"><h6>Axe d’amélioration</h6>${fbNl(f.axe)}${f.deadline ? ` <em>· deadline ${fbFrDate(f.deadline)}</em>` : ''}</div>` : ''}
           </div>` : ''}
+          ${(f.orph || []).map(o => `<div class="fb-an-crit"><div class="fb-an-t">${fbEsc(o.c || 'Critère supprimé')} <small>(critère supprimé)</small></div><div class="fb-an-chips"><span class="fb-chip fb-chip-${o.n}">${fbNl(o.t)}</span></div></div>`).join('')}
           ${f.obs.map((o, i) => o && (o.n === 'p' || o.n === 'n') ? `<div class="fb-an-crit"><div class="fb-an-t">${i + 1}. ${fbEsc(FB_CRIT[i] ? FB_CRIT[i][0] : '')}</div><div class="fb-an-chips"><span class="fb-chip fb-chip-${o.n}">${fbNl(o.t)}</span></div></div>` : '').join('')}
           ${(() => { const no = f.obs.map((o, i) => o && o.n === 'o' ? i + 1 : 0).filter(Boolean); return no.length ? `<div class="fb-no">Non observé : critère${no.length > 1 ? 's' : ''} ${no.join(', ')}</div>` : ''; })()}
           ${peutSuppr ? `<div style="margin-top:10px;display:flex;gap:18px;"><button type="button" class="fb-edit" data-id="${fbEsc(f.id)}">✏️ Modifier</button><button type="button" class="fb-del" data-id="${fbEsc(f.id)}">🗑️ Supprimer ce feedback</button></div>` : ''}
@@ -6760,7 +6830,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     lw.querySelectorAll('.fb-del').forEach(b => b.addEventListener('click', async () => {
       if(!window.confirm('Supprimer ce feedback ?\n\nCette action est définitive.')) return;
       const d = await fbAppel({ sheet:'delete_feedback_formateur', id: b.dataset.id });
-      if(d){ fbList = d.feedbacks || []; fbRender(); }
+      if(d){ fbReceive(d); fbRender(); }
     }));
   }
   document.getElementById('fbNewBtn').addEventListener('click', fbOpenForm);
@@ -6770,7 +6840,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   async function fbInit(){
     document.getElementById('fbCard').style.display = ''; const fbp = document.getElementById('fbPanel'); if(fbp) fbp.style.display = '';
     const d = await fbAppel({ sheet:'get_feedbacks_formateur' });
-    if(d){ fbList = d.feedbacks || []; fbRender(); }
+    if(d){ fbReceive(d); fbRender(); }
   }
   refreshFns.push(() => { if(tabCertification.style.display !== 'none') initCertifTab(); });
 
