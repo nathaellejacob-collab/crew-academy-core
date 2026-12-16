@@ -7950,7 +7950,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   // Bilan de l'année : tout est recalculé à partir des suivis enregistrés.
   function suBilan(){
     const recs = suSuivis.filter(s => s.date && s.date.slice(0, 4) === suAnnee && s.resume && s.resume.Q);
-    const parQ = {}, parF = {};
+    const parQ = {}, parF = {}, parM = {};
     recs.forEach(r => {
       r.resume.Q.forEach(q => {
         const k = r.type + '||' + q.t; const x = parQ[k] || (parQ[k] = { type: r.type, t: q.t, m: q.m, oui: 0, par: 0, non: 0, n: 0, coms: [] });
@@ -7959,9 +7959,11 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       });
       const f = r.par || 'Non précisé'; const y = parF[f] || (parF[f] = { nb: 0, p: 0, b: 0 });
       y.nb++; if(r.resume.b){ y.p += r.resume.p; y.b += r.resume.b; }
+      const mi = parseInt(r.date.slice(5, 7), 10) - 1;
+      if(mi >= 0 && mi < 12){ const z = parM[f] || (parM[f] = new Array(12).fill(0)); z[mi]++; }
     });
     const qs = Object.values(parQ).map(x => Object.assign(x, { pct: x.n ? ((x.oui + x.par * 0.5) / x.n) * 100 : null }));
-    return { recs, qs, parF };
+    return { recs, qs, parF, parM };
   }
 
   function suRender(){
@@ -7995,6 +7997,13 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     }).join('');
     const formateurs = Object.keys(B.parF).sort((a, b) => a.localeCompare(b, 'fr'));
     const tabF = formateurs.length ? `<h5 class="su-h5">Par formateur</h5><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">Formateur</th><th>Suivis réalisés</th><th>Satisfaction moyenne</th></tr></thead><tbody>${formateurs.map(f => { const y = B.parF[f], pc = y.b ? y.p / y.b * 100 : null; return `<tr><td style="text-align:left;"><b>${rzEsc(displayName(f))}</b></td><td>${y.nb}</td><td>${pc === null ? '—' : `<span class="action-pill ${suCls(pc)}">${rzFmtPct(pc)}</span>`}</td></tr>`; }).join('')}</tbody></table></div>` : '';
+    // Suivis réalisés par mois et par formateur (pour assurer le suivi chaque mois).
+    const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
+    const moisCourant = suAnnee === String(new Date().getFullYear()) ? new Date().getMonth() : -1;
+    const fM = Object.keys(B.parM).sort((a, b) => a.localeCompare(b, 'fr'));
+    const totM = new Array(12).fill(0); fM.forEach(f => B.parM[f].forEach((n, i) => { totM[i] += n; }));
+    const cm = i => i === moisCourant ? ' style="background:var(--amber-bg,#fff4cc);"' : '';
+    const tabM = fM.length ? `<h5 class="su-h5">Suivis réalisés par mois</h5><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">Formateur</th>${MOIS.map((m, i) => `<th${cm(i)}>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${fM.map(f => { const z = B.parM[f]; return `<tr><td style="text-align:left;"><b>${rzEsc(displayName(f))}</b></td>${z.map((n, i) => `<td${cm(i)}>${n || '—'}</td>`).join('')}<td><b>${z.reduce((a, b) => a + b, 0)}</b></td></tr>`; }).join('')}<tr><td style="text-align:left;"><b>Tous les formateurs</b></td>${totM.map((n, i) => `<td${cm(i)}><b>${n || '—'}</b></td>`).join('')}<td><b>${totM.reduce((a, b) => a + b, 0)}</b></td></tr></tbody></table></div><p class="certif-sub">Nombre de suivis (4 semaines et 60 jours) réalisés chaque mois, selon la date du suivi.</p>` : '';
     const comsParQ = B.qs.filter(q => q.coms.length);
     const tabC = comsParQ.length ? `<h5 class="su-h5">Ce que disent les équipiers</h5>${['j30', 'j60'].map(t => comsParQ.filter(q => q.type === t).map(q => `<details class="su-com"><summary>${rzEsc(q.t)} <span class="certif-sub" style="display:inline;">(${q.coms.length})</span></summary><ul>${q.coms.map(c => `<li>${rzEsc(c.txt)}${c.par ? ` <span class="certif-sub" style="display:inline;">— suivi par ${rzEsc(displayName(c.par))}</span>` : ''}</li>`).join('')}</ul></details>`).join('')).join('')}` : '';
     const deb = suDebrief && suDebrief.texte
@@ -8015,7 +8024,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <p class="certif-sub">${suLegende}</p>
         <div class="su-duo"><div><h5 class="su-h5">✅ Points forts de notre formation</h5>${forts.length ? `<ul>${forts.map(q => li(q, 'bien noté')).join('')}</ul>` : '<p class="certif-sub">Pas encore de question à 80 % ou plus.</p>'}</div>
         <div><h5 class="su-h5">🎯 Axes d'amélioration</h5>${faibles.length ? `<ul>${faibles.map(q => li(q, 'à améliorer')).join('')}</ul>` : '<p class="certif-sub">Toutes les questions sont à 80 % ou plus.</p>'}</div></div>
-        ${tabQ}${tabF}${tabC}`}
+        ${tabQ}${tabF}${tabM}${tabC}`}
       <h4 class="rz-block-title" style="margin-top:26px;">Débrief de l'année avec l'IA</h4>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
       <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>` : ''}`;
