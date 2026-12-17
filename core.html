@@ -1687,7 +1687,7 @@
 
 <section id="tab-cout-formation" style="display:none;">
   <div class="poly-kpis" id="coutKpis" style="grid-template-columns:repeat(2,1fr);"></div>
-  <div id="coutClassement"></div>
+  <div id="coutClassement" style="margin-bottom:30px;"></div>
 
   <div class="panel-block">
     <div class="panel-head">
@@ -1792,6 +1792,7 @@
 </section>
 
 <section id="tab-suivis" style="display:none;">
+  <div id="suClassTop" style="margin-bottom:30px;"></div>
   <div class="panel-block" id="suivisTab">
     <div class="panel-head">
       <h3>🤝 Suivis à 4 semaines et à 60 jours</h3>
@@ -6080,6 +6081,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   function coutClassHtml(){ return fmClassement(coutClassItems()); }
   function renderCoutClassement(){
     const box = document.getElementById('coutClassement'); if(!box) return;
+    if(!(isGerant || isResponsableLevelRole(sessionRole))){ box.innerHTML = ''; return; } // le classement n'est pas visible par les formateurs
     const mois = new Set(coutEntriesCache.map(e => e.date && e.date.slice(0, 7)).filter(Boolean)); mois.add(currentMonthKeyClient());
     const liste = Array.from(mois).sort().reverse();
     if(!coutClassMois || !mois.has(coutClassMois)) coutClassMois = currentMonthKeyClient();
@@ -8146,7 +8148,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     return d.noms.filter(fmRoleOk).map(f => {
       const c = (d.P[f][d.yN] || [])[mi] || { a: 0, b: 0 }, t = c.a + c.b;
       return { nom: displayName(f), val: t, txt: t + ' suivi' + (t > 1 ? 's' : ''), detail: c.a + ' à 4 sem. · ' + c.b + ' à 60 j' };
-    });
+    }).filter(x => x.val > 0);
   }
   function suClassHtml(){ return suClassData ? fmClassement(suClassItems()) : ''; }
   function suClassTexte(){
@@ -8256,8 +8258,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <h4 class="rz-block-title" style="margin-top:26px;">Débrief de l'année avec l'IA</h4>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
       <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>`;
+    const suTop = document.getElementById('suClassTop'); if(suTop) suTop.innerHTML = (suCanGrid && tabM.cl) ? tabM.cl : '';
     suivisWrap.innerHTML = `
-      ${suCanGrid && tabM.cl ? `<div style="margin-bottom:18px;">${tabM.cl}</div>` : ''}
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Afficher :
           <select id="suFilter" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;"><option value="todo"${suFilter === 'todo' ? ' selected' : ''}>Reste à faire</option><option value="done"${suFilter === 'done' ? ' selected' : ''}>Déjà réalisés</option><option value="all"${suFilter === 'all' ? ' selected' : ''}>Tout</option></select></label>
