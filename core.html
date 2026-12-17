@@ -5766,13 +5766,28 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   function fmOnglets(titre, onglets){
     const id = 'fmo' + (++fmOngletsN);
     const st = on => 'cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;padding:5px 14px;border-radius:999px;border:1px solid var(--navy,#1e2a38);' + (on ? 'background:var(--navy,#1e2a38);color:#fff;' : 'background:#fff;color:var(--navy,#1e2a38);');
-    return `<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13.5px;padding:8px 12px;border:1px solid var(--line,#e5e0d5);border-radius:8px;background:#fff;">${titre}</summary><div id="${id}"><div style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 6px;">${onglets.map((o, i) => `<button type="button" class="fm-seg-btn" data-fmo="${id}" data-i="${i}" style="${st(i === 0)}">${o.lab}</button>`).join('')}</div>${onglets.map((o, i) => `<div class="fm-seg-pane" data-i="${i}"${i ? ' style="display:none;"' : ''}><p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0;">${o.aide}</p>${o.table}</div>`).join('')}</div></details>`;
+    return `<div style="margin-top:22px;"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:2px solid var(--line,#e5e0d5);padding-bottom:6px;"><h5 class="su-h5" style="margin:0;font-size:14px;">${titre}</h5><div id="${id}" style="display:flex;gap:6px;flex-wrap:wrap;">${onglets.map((o, i) => `<button type="button" class="fm-seg-btn" data-fmo="${id}" data-i="${i}" style="${st(i === 0)}">${o.lab}</button>`).join('')}</div></div><div id="${id}p">${onglets.map((o, i) => `<div class="fm-seg-pane" data-i="${i}"${i ? ' style="display:none;"' : ''}><p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 6px;">${o.aide}</p>${o.table}</div>`).join('')}</div></div>`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('.fm-seg-btn'); if(!b) return;
     const root = document.getElementById(b.dataset.fmo); if(!root) return;
     root.querySelectorAll('.fm-seg-btn').forEach(x => { const on = x === b; x.style.background = on ? 'var(--navy,#1e2a38)' : '#fff'; x.style.color = on ? '#fff' : 'var(--navy,#1e2a38)'; });
-    root.querySelectorAll('.fm-seg-pane').forEach(p => { p.style.display = p.dataset.i === b.dataset.i ? '' : 'none'; });
+    const pan = document.getElementById(b.dataset.fmo + 'p') || root;
+    pan.querySelectorAll('.fm-seg-pane').forEach(p => { p.style.display = p.dataset.i === b.dataset.i ? '' : 'none'; });
+  });
+  // Petit menu de boutons : un clic ouvre la partie, un second clic la referme (une seule ouverte à la fois).
+  let suMenuN = 0;
+  function suMenu(items){
+    const id = 'sum' + (++suMenuN), L = items.filter(x => x[1]);
+    if(!L.length) return '';
+    return `<div id="${id}" style="margin-top:18px;"><div style="display:flex;gap:10px;flex-wrap:wrap;">${L.map((x, i) => `<button type="button" class="restriction-toggle-btn su-menu-btn" data-m="${id}" data-i="${i}">${x[0]}</button>`).join('')}</div>${L.map((x, i) => `<div class="su-menu-pane" data-i="${i}" style="display:none;margin-top:6px;">${x[1]}</div>`).join('')}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest && e.target.closest('.su-menu-btn'); if(!b) return;
+    const root = document.getElementById(b.dataset.m); if(!root) return;
+    const ouvre = !b.classList.contains('su-menu-on');
+    root.querySelectorAll('.su-menu-btn').forEach(x => { const on = ouvre && x === b; x.classList.toggle('su-menu-on', on); x.style.borderColor = on ? 'var(--amber-dark)' : ''; x.style.color = on ? 'var(--amber-dark)' : ''; });
+    root.querySelectorAll(':scope > .su-menu-pane').forEach(p => { p.style.display = (ouvre && p.dataset.i === b.dataset.i) ? '' : 'none'; });
   });
   // Les classements ne comptent que les formateurs et les responsables de zone (d'après le poste du profil).
   let fmRoles = null, fmRolesBusy = false;
@@ -8201,7 +8216,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         t[mi][r.type === 'j60' ? 'b' : 'a']++;
       });
       const noms = Object.keys(P).sort((a, b) => a.localeCompare(b, 'fr'));
-      if(!noms.length){ suClassData = null; return ''; }
+      if(!noms.length){ suClassData = null; return { cl: '', tb: '' }; }
       suClassData = { noms, P, yN };
       const get = (f, y) => P[f][y] || vide();
       const n = c => c.a + c.b;
@@ -8230,13 +8245,17 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       const ann = { lab: 'Par an', aide: `Comparaison de ${yP} et ${yN}, avec le détail 4 semaines / 60 jours.`, table: `<div class="matrix-wrap"><table class="matrix-table"><thead><tr><th rowspan="2" style="text-align:left;">Formateur</th><th colspan="3">${yP}</th><th colspan="3">${yN}</th></tr><tr><th>4 sem.</th><th>60 j</th><th>Total</th><th>4 sem.</th><th>60 j</th><th>Total</th></tr></thead><tbody>${noms.map(f => ligneAn(f)).join('')}${ligneAn(null, true)}</tbody></table></div>` };
       const mois = MF.map((m, i) => `<option value="${i}"${i === suClassIdx() ? ' selected' : ''}>${m} ${yN}</option>`).join('');
       const classement = `<h5 class="su-h5" style="margin:22px 0 6px;">🏆 Classement des formateurs — suivis à 4 semaines et 60 jours <select id="suClassMois" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${mois}</select> <button type="button" class="rz-grid-btn" id="suClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h5><div id="suClassBox">${suClassHtml()}</div><p class="certif-sub" style="margin:4px 0 0;">Formateurs et responsables de zone.</p>`;
-      return classement + fmOnglets('📋 Nombre de suivis à 4 semaines et 60 jours, par formateur — ' + yN, [mensuel, trim, ann]);
+      return { cl: classement, tb: fmOnglets('📋 Nombre de suivis à 4 semaines et 60 jours, par formateur — ' + yN, [mensuel, trim, ann]) };
     })();
     const comsParQ = B.qs.filter(q => q.coms.length);
     const tabC = comsParQ.length ? `<h5 class="su-h5">Ce que disent les équipiers</h5>${['j30', 'j60'].map(t => comsParQ.filter(q => q.type === t).map(q => `<details class="su-com"><summary>${rzEsc(q.t)} <span class="certif-sub" style="display:inline;">(${q.coms.length})</span></summary><ul>${q.coms.map(c => `<li>${rzEsc(c.txt)}${c.par ? ` <span class="certif-sub" style="display:inline;">— suivi par ${rzEsc(displayName(c.par))}</span>` : ''}</li>`).join('')}</ul></details>`).join('')).join('')}` : '';
     const deb = suDebrief && suDebrief.texte
       ? `<div class="su-debrief">${rzEsc(suDebrief.texte)}</div><p class="certif-sub">Débrief généré le ${fmFr(suDebrief.date)} par l'IA à partir des suivis de ${suAnnee}. Les noms des équipiers ne lui sont pas transmis. À relire avant de le partager.</p>`
       : `<p class="certif-sub">Aucun débrief généré pour ${suAnnee}.</p>`;
+    const debHtml = `
+      <h4 class="rz-block-title" style="margin-top:26px;">Débrief de l'année avec l'IA</h4>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
+      <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>`;
     suivisWrap.innerHTML = `
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Afficher :
@@ -8252,10 +8271,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <p class="certif-sub">${suLegende}</p>
         <div class="su-duo"><div><h5 class="su-h5">✅ Points forts de notre formation</h5>${forts.length ? `<ul>${forts.map(q => li(q, 'bien noté')).join('')}</ul>` : '<p class="certif-sub">Pas encore de question à 80 % ou plus.</p>'}</div>
         <div><h5 class="su-h5">🎯 Axes d'amélioration</h5>${faibles.length ? `<ul>${faibles.map(q => li(q, 'à améliorer')).join('')}</ul>` : '<p class="certif-sub">Toutes les questions sont à 80 % ou plus.</p>'}</div></div>
-        ${tabQ}${tabF}${tabM}${tabC}`}
-      <h4 class="rz-block-title" style="margin-top:26px;">Débrief de l'année avec l'IA</h4>
-      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
-      <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>` : ''}`;
+        ${suMenu([['📝 Détail par question', tabQ], ['👥 Par formateur', tabF], ['🤖 Débrief de l\'année IA', debHtml], ['🏆 Classement du mois', tabM.cl], ['📅 Suivis par mois, trimestre, an', tabM.tb], ['💬 Ce que disent les équipiers', tabC]])}`}
+      ${!B.recs.length ? debHtml : ''}` : ''}`;
     document.getElementById('suFilter').addEventListener('change', e => { suFilter = e.target.value; suRender(); });
     document.getElementById('suAnnee').addEventListener('change', async e => { suAnnee = e.target.value; suClassMois = -1; suDebrief = null; suRender(); suChargerDebrief(); });
     fmRolesCharger(() => { const b = document.getElementById('suClassBox'); if(b) b.innerHTML = suClassHtml(); });
