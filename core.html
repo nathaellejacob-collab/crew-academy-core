@@ -8257,6 +8257,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
       <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>`;
     suivisWrap.innerHTML = `
+      ${suCanGrid && tabM.cl ? `<div style="margin-bottom:18px;">${tabM.cl}</div>` : ''}
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Afficher :
           <select id="suFilter" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;"><option value="todo"${suFilter === 'todo' ? ' selected' : ''}>Reste à faire</option><option value="done"${suFilter === 'done' ? ' selected' : ''}>Déjà réalisés</option><option value="all"${suFilter === 'all' ? ' selected' : ''}>Tout</option></select></label>
@@ -8271,7 +8272,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <p class="certif-sub">${suLegende}</p>
         <div class="su-duo"><div><h5 class="su-h5">✅ Points forts de notre formation</h5>${forts.length ? `<ul>${forts.map(q => li(q, 'bien noté')).join('')}</ul>` : '<p class="certif-sub">Pas encore de question à 80 % ou plus.</p>'}</div>
         <div><h5 class="su-h5">🎯 Axes d'amélioration</h5>${faibles.length ? `<ul>${faibles.map(q => li(q, 'à améliorer')).join('')}</ul>` : '<p class="certif-sub">Toutes les questions sont à 80 % ou plus.</p>'}</div></div>
-        ${suMenu([['📝 Détail par question', tabQ], ['👥 Par formateur', tabF], ['🤖 Débrief de l\'année IA', debHtml], ['🏆 Classement du mois', tabM.cl], ['📅 Suivis par mois, trimestre, an', tabM.tb], ['💬 Ce que disent les équipiers', tabC]])}`}
+        ${suMenu([['📝 Détail par question', tabQ], ['📅 Suivis par mois, trimestre, an', tabM.tb], ['💬 Ce que disent les équipiers', tabC + debHtml]])}`}
       ${!B.recs.length ? debHtml : ''}` : ''}`;
     document.getElementById('suFilter').addEventListener('change', e => { suFilter = e.target.value; suRender(); });
     document.getElementById('suAnnee').addEventListener('change', async e => { suAnnee = e.target.value; suClassMois = -1; suDebrief = null; suRender(); suChargerDebrief(); });
