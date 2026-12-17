@@ -1687,6 +1687,7 @@
 
 <section id="tab-cout-formation" style="display:none;">
   <div class="poly-kpis" id="coutKpis" style="grid-template-columns:repeat(2,1fr);"></div>
+  <div id="coutClassement"></div>
 
   <div class="panel-block">
     <div class="panel-head">
@@ -5760,6 +5761,37 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   const coutAnnuelWrap = document.getElementById('coutAnnuelWrap');
   const tempsTabletteRefWrap = document.getElementById('tempsTabletteRefWrap');
 
+  // Texte du classement prêt à coller dans le groupe des formateurs (WhatsApp, SMS…).
+  function fmTexteClassement(titre, items){
+    const tri = items.slice().sort((a, b) => b.val - a.val || a.nom.localeCompare(b.nom, 'fr')).filter(it => it.val > 0);
+    const med = ['🥇', '🥈', '🥉'];
+    if(!tri.length) return titre + '\n(aucune activité)';
+    return titre + '\n' + tri.map(it => { const r = 1 + tri.filter(o => o.val > it.val).length; return (r <= 3 ? med[r - 1] : r + 'e') + ' ' + it.nom + ' — ' + it.txt + (it.detail ? ' (' + it.detail + ')' : ''); }).join('\n');
+  }
+  function fmCopier(btn, texte){
+    const ok = () => { const t = btn.textContent; btn.textContent = '✓ Copié'; setTimeout(() => { btn.textContent = t; }, 2500); };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(ok).catch(() => window.prompt('Copie ce texte (Cmd+C) :', texte));
+    else window.prompt('Copie ce texte (Cmd+C) :', texte);
+  }
+  // Classement des formateurs (médailles, égalités possibles) : items = [{ nom, val, txt, detail }].
+  function fmClassement(items){
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const tri = items.slice().sort((a, b) => b.val - a.val || a.nom.localeCompare(b.nom, 'fr'));
+    if(!tri.length || !tri[0].val) return '<p class="certif-sub" style="margin:6px 0;">Aucune activité ce mois-ci pour le moment.</p>';
+    const med = ['🥇', '🥈', '🥉'];
+    const max = tri[0].val;
+    return '<div style="border:1px solid var(--line,#e5e0d5);border-radius:10px;overflow:hidden;background:#fff;">' + tri.map(it => {
+      const rang = 1 + tri.filter(o => o.val > it.val).length;
+      const icone = it.val > 0 && rang <= 3 ? med[rang - 1] : '<span style="font-size:13px;color:var(--ink-soft);">' + (it.val > 0 ? rang + 'e' : '·') + '</span>';
+      const pct = Math.round(it.val / max * 100);
+      return '<div style="display:flex;align-items:center;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line,#eee);' + (rang === 1 && it.val > 0 ? 'background:var(--amber-bg,#fff4cc);' : '') + '">'
+        + '<span style="width:34px;text-align:center;font-size:22px;">' + icone + '</span>'
+        + '<div style="flex:1;min-width:0;"><b>' + esc(it.nom) + '</b><div style="height:6px;border-radius:3px;background:#eee;margin-top:5px;"><div style="height:6px;border-radius:3px;background:var(--green,#2e7d32);width:' + pct + '%;"></div></div></div>'
+        + '<span style="font-size:11.5px;color:var(--ink-soft);text-align:right;">' + esc(it.detail || '') + '</span>'
+        + '<b style="min-width:84px;text-align:right;font-size:15px;">' + (it.val > 0 ? esc(it.txt) : '—') + '</b></div>';
+    }).join('') + '</div>';
+  }
+
   let coutFormateursCache = [];
   let coutEntriesCache = [];
   let coutEditingIndex = null; // null = ajout ; sinon = modification de cette entrée
@@ -5949,7 +5981,69 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     coutAnnuelWrap.innerHTML = `<div class="matrix-wrap"><table class="matrix-table">
       <thead><tr><th>Mois</th><th>${anneePrec}</th><th>${annee}</th></tr></thead>
       <tbody>${rows}<tr style="font-weight:700;"><td>COÛT ANNUEL</td><td>${grandTotalN1.toFixed(2)} €</td><td>${grandTotalN.toFixed(2)} €</td></tr></tbody>
-    </table></div>`;
+    </table></div>` + renderCoutParFormateur(annee, anneePrec, false) + renderCoutParFormateur(annee, anneePrec, true);
+  }
+
+  // Formations par formateur : nombre de formations et de suivis de formation saisis (hors intégrations
+  // opérationnelles), par mois, par trimestre (année en cours) et par an (N-1 / N). Aucun montant en euros par formateur.
+  function renderCoutParFormateur(annee, anneePrec, integ){
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const par = {};
+    coutEntriesCache.forEach(e => {
+      if(!e.date || !e.formateur || coutEstIntegration(e) !== !!integ) return;
+      const [y, m] = e.date.split('-'); const yn = Number(y);
+      if(yn !== annee && yn !== anneePrec) return;
+      const z = par[e.formateur] || (par[e.formateur] = { n: new Array(12).fill(0), p: 0 });
+      if(yn === annee) z.n[Number(m) - 1]++; else z.p++;
+    });
+    const noms = Object.keys(par).sort((a, b) => a.localeCompare(b, 'fr'));
+    if(!noms.length) return '';
+    const mc = new Date().getMonth(), qc = Math.floor(mc / 3);
+    const sum = (arr, i, j) => arr.slice(i, j).reduce((a, b) => a + b, 0);
+    const v = x => x || '—';
+    const hl = on => on ? ' style="background:var(--amber-bg,#fff4cc);"' : '';
+    const tete = noms.map(f => `<th>${esc(f)}</th>`).join('') + '<th>Tous</th>';
+    const bloc = (titre, aide, entete, thead, body) => `<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13.5px;padding:8px 12px;border:1px solid var(--line,#e5e0d5);border-radius:8px;background:#fff;">${titre}</summary><p style="font-size:11.5px;color:var(--ink-soft);margin:8px 0 6px;">${aide}</p><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">${entete}</th>${thead}</tr></thead><tbody>${body}</tbody></table></div></details>`;
+    const periodes = (labels, bornes, courant) => labels.map((lab, p) => {
+      const cs = noms.map(f => sum(par[f].n, bornes[p][0], bornes[p][1]));
+      return `<tr${hl(p === courant)}><td style="text-align:left;"><b>${lab}</b></td>${cs.map(x => `<td>${v(x)}</td>`).join('')}<td><b>${v(sum(cs, 0, cs.length))}</b></td></tr>`;
+    }).join('');
+    const totalN = noms.map(f => sum(par[f].n, 0, 12));
+    const ligneTotal = `<tr style="font-weight:700;background:var(--green-bg,#eef7ee);"><td style="text-align:left;">Total ${annee}</td>${totalN.map(x => `<td>${v(x)}</td>`).join('')}<td>${v(sum(totalN, 0, totalN.length))}</td></tr>`;
+    const MF = MOIS_LABELS_FR.map(m => m.charAt(0).toUpperCase() + m.slice(1));
+    const totP = noms.reduce((x, f) => x + par[f].p, 0);
+    const nomB = integ ? 'Intégrations opérationnelles' : 'Formations';
+    const aide = integ ? 'Nombre d\'intégrations opérationnelles saisies dans « Coût de la formation ».' : 'Nombre de formations et de suivis de formation saisis dans « Coût de la formation » (intégrations opérationnelles non comptées).';
+    return bloc(nomB + ' par formateur — mensuel ' + annee, aide, 'Mois', tete,
+        periodes(MF, MF.map((_, i) => [i, i + 1]), mc) + ligneTotal)
+      + bloc(nomB + ' par formateur — trimestriel ' + annee, 'T1 janvier-mars · T2 avril-juin · T3 juillet-septembre · T4 octobre-décembre.', 'Trimestre', tete,
+        periodes(['T1', 'T2', 'T3', 'T4'], [[0, 3], [3, 6], [6, 9], [9, 12]], qc) + ligneTotal)
+      + bloc(nomB + ' par formateur — annuel', 'Comparaison de ' + anneePrec + ' et ' + annee + '.', 'Formateur', `<th>${anneePrec}</th><th>${annee}</th>`,
+        noms.map(f => `<tr><td style="text-align:left;"><b>${esc(f)}</b></td><td>${v(par[f].p)}</td><td><b>${v(sum(par[f].n, 0, 12))}</b></td></tr>`).join('')
+        + `<tr style="font-weight:700;background:var(--green-bg,#eef7ee);"><td style="text-align:left;">Tous les formateurs</td><td>${v(totP)}</td><td>${v(sum(totalN, 0, totalN.length))}</td></tr>`);
+  }
+
+  // Classement mensuel des formateurs sur le coût de la formation (visible sous les cartes du haut).
+  let coutClassMois = '';
+  // Classement : nombre de formations et de suivis de formation saisis dans « Coût de la formation ».
+  // Les intégrations opérationnelles sont exclues (ce sont toujours les mêmes formateurs qui sont planifiés).
+  function coutEstIntegration(e){ return formationSansTypeSession(e.formation); }
+  function coutEstSuivi(e){ return e.typeSession === 'suivi' || String(e.formation || '').trim().toLowerCase() === 'suivi de formation'; }
+  function coutClassItems(){
+    const rows = coutEntriesCache.filter(e => e.date && e.formateur && e.date.slice(0, 7) === coutClassMois && !coutEstIntegration(e));
+    const par = {};
+    rows.forEach(e => { const z = par[e.formateur] || (par[e.formateur] = { f: 0, s: 0 }); if(coutEstSuivi(e)) z.s++; else z.f++; });
+    return Object.keys(par).map(f => { const t = par[f].f + par[f].s; return { nom: f, val: t, txt: t + ' session' + (t > 1 ? 's' : ''), detail: par[f].f + ' formation' + (par[f].f > 1 ? 's' : '') + ' · ' + par[f].s + ' suivi' + (par[f].s > 1 ? 's' : '') }; });
+  }
+  function coutClassHtml(){ return fmClassement(coutClassItems()); }
+  function renderCoutClassement(){
+    const box = document.getElementById('coutClassement'); if(!box) return;
+    const mois = new Set(coutEntriesCache.map(e => e.date && e.date.slice(0, 7)).filter(Boolean)); mois.add(currentMonthKeyClient());
+    const liste = Array.from(mois).sort().reverse();
+    if(!coutClassMois || !mois.has(coutClassMois)) coutClassMois = currentMonthKeyClient();
+    box.innerHTML = `<h4 style="margin:18px 0 8px;font-size:14px;">🏆 Classement des formateurs — formations et suivis de formation <select id="coutClassSel" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${liste.map(m => `<option value="${m}"${m === coutClassMois ? ' selected' : ''}>${MOIS_LABELS_FR[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select> <button type="button" class="rz-grid-btn" id="coutClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h4><div id="coutClassBox">${coutClassHtml()}</div><p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;">Nombre de formations et de suivis de formation saisis dans le mois. Les intégrations opérationnelles ne sont pas comptées.</p>`;
+    const ccb = document.getElementById('coutClassCopy'); ccb.addEventListener('click', () => fmCopier(ccb, fmTexteClassement('🏆 Classement des formateurs — formations et suivis de formation — ' + MOIS_LABELS_FR[Number(coutClassMois.slice(5)) - 1] + ' ' + coutClassMois.slice(0, 4), coutClassItems())));
+    document.getElementById('coutClassSel').addEventListener('change', e => { coutClassMois = e.target.value; document.getElementById('coutClassBox').innerHTML = coutClassHtml(); });
   }
 
   // Export Excel du coût de la formation : historique du mois affiché + récapitulatif annuel.
@@ -6026,6 +6120,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     renderCoutTable(coutMonthSelect.value || currentMonthKeyClient());
     renderCoutAnnuel();
     renderCoutStats();
+    renderCoutClassement();
   }
 
   function renderCoutStats(){
@@ -7592,6 +7687,52 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   }
 
   // ---- Fenêtre d'évaluation (trimestre, bilan, annuelle) ----
+  // ---- Chiffres du site sous la grille : suivis 4 sem./60 j, formations, suivis de formation, intégrations ----
+  let fmStatCoutOk = false, fmStatBusy = false;
+  function fmStatHint(nom, annee, per, texte){
+    if(texte !== '__all__') return ''; // un seul bloc replié en haut de la grille, rien sous les lignes
+    return `<details class="fm-stat" data-nom="${rzEsc(nom)}" data-annee="${rzEsc(annee)}" data-per="${per}" style="display:none;margin:10px 0 4px;padding:6px 10px;border-left:3px solid var(--green,#2e7d32);background:var(--green-bg,#eef7ee);border-radius:6px;font-size:12.5px;"><summary style="cursor:pointer;"></summary><div style="margin-top:6px;"></div></details>`;
+  }
+  function fmStatTexte(nom, annee, per){
+    const [m1, m2] = FB_PER[per].m;
+    const dans = d => d && d.slice(0, 4) === annee && Number(d.slice(5, 7)) >= m1 && Number(d.slice(5, 7)) <= m2;
+    const mois = d => Number(d.slice(5, 7));
+    const su = suSuivis.filter(r => dans(r.date) && r.par === nom && r.resume && r.resume.Q);
+    const a = su.filter(r => r.type !== 'j60').length, b = su.length - a;
+    const co = coutEntriesCache.filter(e => dans(e.date) && e.formateur === nom);
+    const integ = co.filter(e => coutEstIntegration(e)).length;
+    const fo = co.filter(e => !coutEstIntegration(e) && !coutEstSuivi(e)).length;
+    const sf = co.filter(e => !coutEstIntegration(e) && coutEstSuivi(e)).length;
+    const pl = (n, mot) => n + ' ' + mot + (n > 1 ? 's' : '');
+    const periode = per === 'annuel' ? annee : (FB_PER[per].lab.replace(/\s*\(.*\)/, '') + ' ' + annee);
+    let txtFo = pl(fo, 'formation') + ' · ' + pl(sf, 'suivi') + ' de formation';
+    if(m2 - m1 < 6){ const L = []; for(let m = m1; m <= m2; m++){ const n = co.filter(e => !coutEstIntegration(e) && mois(e.date) === m).length; L.push(['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][m - 1] + ' ' + n); } txtFo += ' (par mois : ' + L.join(' · ') + ')'; }
+    return {
+      resume: '📊 <b>Chiffres du site — ' + periode + '</b> : ' + pl(su.length, 'suivi') + ' · ' + pl(fo + sf, 'formation') + ' · ' + pl(integ, 'intégration'),
+      detail: '• Suivis 4 semaines et 60 jours : ' + a + ' à 4 sem. · ' + b + ' à 60 j<br>• Formations : ' + txtFo + '<br>• Intégrations opérationnelles : ' + integ
+    };
+  }
+  function fmStatFill(){
+    if(!rzGridModal) return;
+    rzGridModal.querySelectorAll('.fm-stat').forEach(el => {
+      if(!suLoaded && !fmStatCoutOk) return;
+      try{ const t = fmStatTexte(el.dataset.nom, el.dataset.annee, el.dataset.per); el.querySelector('summary').innerHTML = t.resume; el.querySelector('div').innerHTML = t.detail; el.style.display = ''; }catch(e){}
+    });
+  }
+  async function fmStatCharger(){
+    if(fmStatBusy || (suLoaded && fmStatCoutOk)) return;
+    fmStatBusy = true;
+    try{
+      if(!suLoaded){ const d = await suCall({ sheet:'get_suivis_integration' }, true); if(d){ suSuivis = d.suivis || []; suGrille = d.grille || suGrille; suLoaded = true; } }
+      if(!fmStatCoutOk){
+        const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(authBody({ sheet:'get_couts_formation', targetRestaurant: currentRestaurant })) });
+        const d = await res.json();
+        if(d && d.couts){ coutEntriesCache = d.couts; fmStatCoutOk = true; }
+      }
+    }catch(e){}
+    fmStatBusy = false;
+    fmStatFill();
+  }
   async function fmOpen(nom, per, ro){
     const arch = fmEstArch(fmAnnee);
     const d = await fmAppel({ sheet:'get_evaluation_formateur', nom, annee: fmAnnee, periode: per, archive: arch });
@@ -7624,7 +7765,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         ${form.sections.map((s, si) => `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4><span class="action-pill gray" id="fmSecPct${si}">—</span></div>
           ${s.lignes.map((l, li) => `<div class="rz-line"><div class="rz-line-txt">${rzEsc(l.t)} <span class="rz-coef">${rzNumFmt(l.c)} pt${l.c > 1 ? 's' : ''}</span></div><div class="rz-opts">
             ${FM_OPTS.map(([val, lab]) => `<label class="rz-opt rz-opt-${val === 'PARTIELLEMENT' ? 'E' : val}"><input type="radio" name="fm_${si}_${li}" value="${val}" data-k="${si}-${li}"${rep[si + '-' + li] === val ? ' checked' : ''}${ro ? ' disabled' : ''}><span>${lab}</span></label>`).join('')}
-          </div><input type="text" class="rz-line-com" data-c="${si}-${li}" value="${rzEsc(rep['c' + si + '-' + li] || '')}" maxlength="300" placeholder="Commentaire"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, l.t, 'c', si + '-' + li, ro)}`).join('')}
+          </div><input type="text" class="rz-line-com" data-c="${si}-${li}" value="${rzEsc(rep['c' + si + '-' + li] || '')}" maxlength="300" placeholder="Commentaire"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, l.t, 'c', si + '-' + li, ro)}${fmStatHint(g.nom, fmAnnee, per, l.t)}`).join('')}
           <div class="rz-axe-wrap"><input type="text" class="rz-axe-com" data-cs="${si}" value="${rzEsc(rep['cs' + si] || '')}" maxlength="500" placeholder="Commentaire sur cet axe"${ro ? ' disabled' : ''}></div></div>`).join('')}
         <label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Commentaires et engagement du collaborateur${fmTa('fmCom', g.ev && g.ev.commentaire, '', ro, 3)}</label>`;
     } else if(per === 'bilan'){
@@ -7635,7 +7776,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           const vals = ligs.filter(x => x.pc !== null), moy = vals.length ? vals.reduce((a, x) => a + x.pc, 0) / vals.length : null;
           return `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4><span class="action-pill ${fmCls(moy, form)}">${rzFmtPct(moy)}</span></div>
             ${ligs.map(x => `<div class="rz-line"><div class="rz-line-txt">${rzEsc(x.l.t)}</div><span class="action-pill ${fmCls(x.pc, form)}">${rzFmtPct(x.pc)}</span>
-              <input type="text" class="rz-line-com" data-am="${si}-${x.li}" value="${rzEsc(rep['am' + si + '-' + x.li] || '')}" maxlength="300" placeholder="Actions à mener"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, x.l.t, 'am', si + '-' + x.li, ro)}`).join('')}</div>`; }).join('')}
+              <input type="text" class="rz-line-com" data-am="${si}-${x.li}" value="${rzEsc(rep['am' + si + '-' + x.li] || '')}" maxlength="300" placeholder="Actions à mener"${ro ? ' disabled' : ''}></div>${fbHint(g.nom, fmAnnee, per, x.l.t, 'am', si + '-' + x.li, ro)}${fmStatHint(g.nom, fmAnnee, per, x.l.t)}`).join('')}</div>`; }).join('')}
         <label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Commentaires et engagement du collaborateur${fmTa('fmCom', g.ev && g.ev.commentaire, '', ro, 3)}</label>`;
     } else {
       const c = fmCumul(g.nom, ['t1', 't2', 't3', 't4']);
@@ -7653,6 +7794,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         ${fmBlocTitre('V – Commentaires et engagement du collaborateur')}
         ${fmTa('fmCom', g.ev && g.ev.commentaire, '', ro, 3)}`;
     }
+    if(per !== 'annuel') body = fmStatHint(g.nom, fmAnnee, per, '__all__') + body;
     // Formateur certifié en cours d'année : on indique sur sa grille quelles évaluations ne le concernent pas.
     { const rc = certifRecords.find(r => r.nom === g.nom);
       if(rc && certifStatut(rc).cls === 'green'){
@@ -7661,7 +7803,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         if(ec.length) body = '<p class="certif-sub" style="margin:0 0 10px;">ℹ️ Certifié le ' + certifDateLibelle(rc.certifie) + ' : ' + ec.join(', ') + ' ne concerne' + (ec.length > 1 ? 'nt' : '') + ' pas ce formateur en ' + fmAnnee + '.</p>' + body;
       } }
     // Trimestre et bilan : les feedbacks sont affichés en rouge sous chaque ligne de la grille ; le résumé complet ne sert que pour l'évaluation annuelle.
-    if(per === 'annuel') body = fbAnnuelHtml(g.nom, fmAnnee) + body;
+    if(per === 'annuel') body = fbAnnuelHtml(g.nom, fmAnnee) + fmStatHint(g.nom, fmAnnee, per, '__all__') + body;
     body += `<div class="rz-total" id="fmTotal"></div><div class="modal-error" id="fmError" style="display:none;"></div>
       <div class="modal-actions"><button type="button" id="fmCancel" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);">${ro ? 'Fermer' : 'Annuler'}</button><button type="button" id="fmPdf" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">📄 Exporter en PDF</button><button type="button" id="fmCsv" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">⬇️ Excel</button>${ro ? '<button type="button" id="fmEdit" style="background:var(--navy);border:none;color:#fff;">✏️ Modifier</button>' : '<button type="button" id="fmSave" style="background:var(--navy);border:none;color:#fff;">Enregistrer</button>'}</div>`;
     document.getElementById('rzGridContent').innerHTML = body;
@@ -7691,6 +7833,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     document.getElementById('fmCsv').addEventListener('click', fmCsv);
     if(ro) document.getElementById('fmEdit').addEventListener('click', () => { g.ro = false; fmDraw(); });
     else document.getElementById('fmSave').addEventListener('click', fmSave);
+    fmStatFill(); fmStatCharger();
     fmRefresh();
   }
   function fmClose(){ rzGridModal.style.display = 'none'; fmGrid = null; rzGrid = null; }
@@ -7948,6 +8091,25 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   }
 
   // Bilan de l'année : tout est recalculé à partir des suivis enregistrés.
+  let suClassMois = -1, suClassData = null;
+  function suClassIdx(){
+    if(suClassMois >= 0) return suClassMois;
+    const now = new Date();
+    return suClassData && suClassData.yN === String(now.getFullYear()) ? now.getMonth() : 11;
+  }
+  function suClassItems(){
+    const d = suClassData; if(!d) return [];
+    const mi = suClassIdx();
+    return d.noms.map(f => {
+      const c = (d.P[f][d.yN] || [])[mi] || { a: 0, b: 0 }, t = c.a + c.b;
+      return { nom: displayName(f), val: t, txt: t + ' suivi' + (t > 1 ? 's' : ''), detail: c.a + ' à 4 sem. · ' + c.b + ' à 60 j' };
+    });
+  }
+  function suClassHtml(){ return suClassData ? fmClassement(suClassItems()) : ''; }
+  function suClassTexte(){
+    const lib = MOIS_LABELS_FR[suClassIdx()] + ' ' + suClassData.yN;
+    return fmTexteClassement('🏆 Classement des formateurs — suivis à 4 semaines et 60 jours — ' + lib, suClassItems());
+  }
   function suBilan(){
     const recs = suSuivis.filter(s => s.date && s.date.slice(0, 4) === suAnnee && s.resume && s.resume.Q);
     const parQ = {}, parF = {}, parM = {};
@@ -7997,13 +8159,51 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     }).join('');
     const formateurs = Object.keys(B.parF).sort((a, b) => a.localeCompare(b, 'fr'));
     const tabF = formateurs.length ? `<h5 class="su-h5">Par formateur</h5><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">Formateur</th><th>Suivis réalisés</th><th>Satisfaction moyenne</th></tr></thead><tbody>${formateurs.map(f => { const y = B.parF[f], pc = y.b ? y.p / y.b * 100 : null; return `<tr><td style="text-align:left;"><b>${rzEsc(displayName(f))}</b></td><td>${y.nb}</td><td>${pc === null ? '—' : `<span class="action-pill ${suCls(pc)}">${rzFmtPct(pc)}</span>`}</td></tr>`; }).join('')}</tbody></table></div>` : '';
-    // Suivis réalisés par mois et par formateur (pour assurer le suivi chaque mois).
-    const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-    const moisCourant = suAnnee === String(new Date().getFullYear()) ? new Date().getMonth() : -1;
-    const fM = Object.keys(B.parM).sort((a, b) => a.localeCompare(b, 'fr'));
-    const totM = new Array(12).fill(0); fM.forEach(f => B.parM[f].forEach((n, i) => { totM[i] += n; }));
-    const cm = i => i === moisCourant ? ' style="background:var(--amber-bg,#fff4cc);"' : '';
-    const tabM = fM.length ? `<h5 class="su-h5">Suivis réalisés par mois</h5><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">Formateur</th>${MOIS.map((m, i) => `<th${cm(i)}>${m}</th>`).join('')}<th>Total</th></tr></thead><tbody>${fM.map(f => { const z = B.parM[f]; return `<tr><td style="text-align:left;"><b>${rzEsc(displayName(f))}</b></td>${z.map((n, i) => `<td${cm(i)}>${n || '—'}</td>`).join('')}<td><b>${z.reduce((a, b) => a + b, 0)}</b></td></tr>`; }).join('')}<tr><td style="text-align:left;"><b>Tous les formateurs</b></td>${totM.map((n, i) => `<td${cm(i)}><b>${n || '—'}</b></td>`).join('')}<td><b>${totM.reduce((a, b) => a + b, 0)}</b></td></tr></tbody></table></div><p class="certif-sub">Nombre de suivis (4 semaines et 60 jours) réalisés chaque mois, selon la date du suivi.</p>` : '';
+    // Suivis réalisés par formateur : classement du mois, puis mensuel, trimestriel et annuel.
+    const tabM = (() => {
+      const yN = suAnnee, yP = String(Number(suAnnee) - 1);
+      const now = new Date(), mc = yN === String(now.getFullYear()) ? now.getMonth() : -1, qc = mc < 0 ? -1 : Math.floor(mc / 3);
+      const P = {}; // P[formateur][année] = 12 × { a: suivis 4 sem., b: suivis 60 j }
+      const vide = () => Array.from({ length: 12 }, () => ({ a: 0, b: 0 }));
+      suSuivis.forEach(r => {
+        if(!r.date || !r.resume || !r.resume.Q) return;
+        const y = r.date.slice(0, 4), mi = parseInt(r.date.slice(5, 7), 10) - 1;
+        if((y !== yN && y !== yP) || mi < 0 || mi > 11) return;
+        const f = r.par || 'Non précisé', z = P[f] || (P[f] = {}), t = z[y] || (z[y] = vide());
+        t[mi][r.type === 'j60' ? 'b' : 'a']++;
+      });
+      const noms = Object.keys(P).sort((a, b) => a.localeCompare(b, 'fr'));
+      if(!noms.length){ suClassData = null; return ''; }
+      suClassData = { noms, P, yN };
+      const get = (f, y) => P[f][y] || vide();
+      const n = c => c.a + c.b;
+      const somme = (t, i, j) => t.slice(i, j).reduce((x, c) => ({ a: x.a + c.a, b: x.b + c.b }), { a: 0, b: 0 });
+      const v = x => x || '—';
+      const hl = on => on ? ' style="background:var(--amber-bg,#fff4cc);"' : '';
+      const tete = noms.map(f => `<th>${rzEsc(displayName(f))}</th>`).join('') + '<th>Tous</th>';
+      const bloc = (titre, aide, entete, thead, body) => `<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13.5px;padding:8px 12px;border:1px solid var(--line,#e5e0d5);border-radius:8px;background:#fff;">${titre}</summary><p class="certif-sub" style="margin:8px 0 6px;">${aide}</p><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th style="text-align:left;">${entete}</th>${thead}</tr></thead><tbody>${body}</tbody></table></div></details>`;
+      const tot = t => ({ a: t.reduce((x, c) => x + c.a, 0), b: t.reduce((x, c) => x + c.b, 0) });
+      // lignes = périodes, colonnes = formateurs
+      const periodes = (labels, bornes, courant) => labels.map((lab, p) => {
+        const cs = noms.map(f => n(somme(get(f, yN), bornes[p][0], bornes[p][1])));
+        return `<tr${hl(p === courant)}><td style="text-align:left;"><b>${lab}</b></td>${cs.map(x => `<td>${v(x)}</td>`).join('')}<td><b>${v(cs.reduce((a, b) => a + b, 0))}</b></td></tr>`;
+      }).join('');
+      const ligneTotal = `<tr style="font-weight:700;background:var(--green-bg,#eef7ee);"><td style="text-align:left;">Total ${yN}</td>${noms.map(f => `<td>${v(n(tot(get(f, yN))))}</td>`).join('')}<td>${v(noms.reduce((x, f) => x + n(tot(get(f, yN))), 0))}</td></tr>`;
+      const MF = MOIS_LABELS_FR.map(m => m.charAt(0).toUpperCase() + m.slice(1));
+      const mensuel = bloc('Suivis réalisés par mois — ' + yN, 'Chaque case = nombre de suivis (4 semaines + 60 jours) réalisés dans le mois, selon la date du suivi.', 'Mois', tete,
+        periodes(MF, MF.map((_, i) => [i, i + 1]), mc) + ligneTotal);
+      const trim = bloc('Suivis réalisés par trimestre — ' + yN, 'T1 janvier-mars · T2 avril-juin · T3 juillet-septembre · T4 octobre-décembre.', 'Trimestre', tete,
+        periodes(['T1', 'T2', 'T3', 'T4'], [[0, 3], [3, 6], [6, 9], [9, 12]], qc) + ligneTotal);
+      const ligneAn = (nom, total) => {
+        const p = tot(nom === null ? vide().map((_, i) => noms.reduce((x, f) => ({ a: x.a + get(f, yP)[i].a, b: x.b + get(f, yP)[i].b }), { a: 0, b: 0 })) : get(nom, yP));
+        const c = tot(nom === null ? vide().map((_, i) => noms.reduce((x, f) => ({ a: x.a + get(f, yN)[i].a, b: x.b + get(f, yN)[i].b }), { a: 0, b: 0 })) : get(nom, yN));
+        return `<tr${total ? ' style="font-weight:700;background:var(--green-bg,#eef7ee);"' : ''}><td style="text-align:left;">${total ? 'Tous les formateurs' : '<b>' + rzEsc(displayName(nom)) + '</b>'}</td><td>${v(p.a)}</td><td>${v(p.b)}</td><td><b>${v(n(p))}</b></td><td>${v(c.a)}</td><td>${v(c.b)}</td><td><b>${v(n(c))}</b></td></tr>`;
+      };
+      const ann = `<details style="margin-top:12px;"><summary style="cursor:pointer;font-weight:700;font-size:13.5px;padding:8px 12px;border:1px solid var(--line,#e5e0d5);border-radius:8px;background:#fff;">Suivis réalisés par an</summary><p class="certif-sub" style="margin:8px 0 6px;">Comparaison de ${yP} et ${yN}, avec le détail 4 semaines / 60 jours.</p><div class="matrix-wrap"><table class="matrix-table"><thead><tr><th rowspan="2" style="text-align:left;">Formateur</th><th colspan="3">${yP}</th><th colspan="3">${yN}</th></tr><tr><th>4 sem.</th><th>60 j</th><th>Total</th><th>4 sem.</th><th>60 j</th><th>Total</th></tr></thead><tbody>${noms.map(f => ligneAn(f)).join('')}${ligneAn(null, true)}</tbody></table></div></details>`;
+      const mois = MF.map((m, i) => `<option value="${i}"${i === suClassIdx() ? ' selected' : ''}>${m} ${yN}</option>`).join('');
+      const classement = `<h5 class="su-h5" style="margin:22px 0 6px;">🏆 Classement des formateurs — suivis à 4 semaines et 60 jours <select id="suClassMois" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${mois}</select> <button type="button" class="rz-grid-btn" id="suClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h5><div id="suClassBox">${suClassHtml()}</div>`;
+      return classement + mensuel + trim + ann;
+    })();
     const comsParQ = B.qs.filter(q => q.coms.length);
     const tabC = comsParQ.length ? `<h5 class="su-h5">Ce que disent les équipiers</h5>${['j30', 'j60'].map(t => comsParQ.filter(q => q.type === t).map(q => `<details class="su-com"><summary>${rzEsc(q.t)} <span class="certif-sub" style="display:inline;">(${q.coms.length})</span></summary><ul>${q.coms.map(c => `<li>${rzEsc(c.txt)}${c.par ? ` <span class="certif-sub" style="display:inline;">— suivi par ${rzEsc(displayName(c.par))}</span>` : ''}</li>`).join('')}</ul></details>`).join('')).join('')}` : '';
     const deb = suDebrief && suDebrief.texte
@@ -8029,7 +8229,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;"><button type="button" class="rz-grid-btn" id="suDebriefBtn">📋 Copier pour l\'IA</button></div>
       <p class="certif-sub">Copie les réponses et commentaires de ${suAnnee} (sans les noms des équipiers), puis colle-les dans une conversation Claude : il rédige le débrief de l'année (points forts, axes d'amélioration, thèmes récurrents, actions).</p>` : ''}`;
     document.getElementById('suFilter').addEventListener('change', e => { suFilter = e.target.value; suRender(); });
-    document.getElementById('suAnnee').addEventListener('change', async e => { suAnnee = e.target.value; suDebrief = null; suRender(); suChargerDebrief(); });
+    document.getElementById('suAnnee').addEventListener('change', async e => { suAnnee = e.target.value; suClassMois = -1; suDebrief = null; suRender(); suChargerDebrief(); });
+    const suCM = document.getElementById('suClassMois'); if(suCM) suCM.addEventListener('change', e => { suClassMois = Number(e.target.value); document.getElementById('suClassBox').innerHTML = suClassHtml(); });
+    const suCC = document.getElementById('suClassCopy'); if(suCC) suCC.addEventListener('click', () => fmCopier(suCC, suClassTexte()));
     const suEG = document.getElementById('suEditGrid'); if(suEG) suEG.addEventListener('click', suEdOpen);
     const suDB = document.getElementById('suDebriefBtn'); if(suDB) suDB.addEventListener('click', suCopierIA);
     const cp = document.getElementById('suDebriefCopy'); if(cp) cp.addEventListener('click', () => { navigator.clipboard.writeText(suDebrief.texte); cp.textContent = '✓ Copié'; });
