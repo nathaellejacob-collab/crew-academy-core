@@ -5789,9 +5789,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     root.querySelectorAll('.su-menu-btn').forEach(x => { const on = ouvre && x === b; x.classList.toggle('su-menu-on', on); x.style.borderColor = on ? 'var(--amber-dark)' : ''; x.style.color = on ? 'var(--amber-dark)' : ''; });
     root.querySelectorAll(':scope > .su-menu-pane').forEach(p => { p.style.display = (ouvre && p.dataset.i === b.dataset.i) ? '' : 'none'; });
   });
-  // Les classements ne comptent que les formateurs et les responsables de zone (d'après le poste du profil).
+  // Les classements ne comptent que les formateurs (pas les responsables de zone) (d'après le poste du profil).
   let fmRoles = null, fmRolesBusy = false;
-  function fmRoleOk(nom){ return !fmRoles || canBeScheduledRole(fmRoles[nom]); }
+  function fmRoleOk(nom){ return !fmRoles || /^format(eur|rice)/i.test(String(fmRoles[nom] || '').trim()); }
   async function fmRolesCharger(apres){
     if(fmRoles || fmRolesBusy) return;
     fmRolesBusy = true;
@@ -6083,7 +6083,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const mois = new Set(coutEntriesCache.map(e => e.date && e.date.slice(0, 7)).filter(Boolean)); mois.add(currentMonthKeyClient());
     const liste = Array.from(mois).sort().reverse();
     if(!coutClassMois || !mois.has(coutClassMois)) coutClassMois = currentMonthKeyClient();
-    box.innerHTML = `<h4 style="margin:18px 0 8px;font-size:14px;">🏆 Classement des formateurs — formations et suivis de formation <select id="coutClassSel" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${liste.map(m => `<option value="${m}"${m === coutClassMois ? ' selected' : ''}>${MOIS_LABELS_FR[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select> <button type="button" class="rz-grid-btn" id="coutClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h4><div id="coutClassBox">${coutClassHtml()}</div><p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;">Formateurs et responsables de zone. Nombre de formations et de suivis de formation saisis dans le mois ; les intégrations opérationnelles ne sont pas comptées.</p>`;
+    box.innerHTML = `<h4 style="margin:18px 0 8px;font-size:14px;">🏆 Classement des formateurs — formations et suivis de formation <select id="coutClassSel" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${liste.map(m => `<option value="${m}"${m === coutClassMois ? ' selected' : ''}>${MOIS_LABELS_FR[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}</option>`).join('')}</select> <button type="button" class="rz-grid-btn" id="coutClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h4><div id="coutClassBox">${coutClassHtml()}</div><p style="font-size:11.5px;color:var(--ink-soft);margin:6px 0 0;">Formateurs uniquement. Nombre de formations et de suivis de formation saisis dans le mois ; les intégrations opérationnelles ne sont pas comptées.</p>`;
     const ccb = document.getElementById('coutClassCopy'); ccb.addEventListener('click', () => fmCopier(ccb, fmTexteClassement('🏆 Classement des formateurs — formations et suivis de formation — ' + MOIS_LABELS_FR[Number(coutClassMois.slice(5)) - 1] + ' ' + coutClassMois.slice(0, 4), coutClassItems())));
     fmRolesCharger(() => { const b = document.getElementById('coutClassBox'); if(b) b.innerHTML = coutClassHtml(); });
     document.getElementById('coutClassSel').addEventListener('change', e => { coutClassMois = e.target.value; document.getElementById('coutClassBox').innerHTML = coutClassHtml(); });
@@ -8244,7 +8244,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       };
       const ann = { lab: 'Par an', aide: `Comparaison de ${yP} et ${yN}, avec le détail 4 semaines / 60 jours.`, table: `<div class="matrix-wrap"><table class="matrix-table"><thead><tr><th rowspan="2" style="text-align:left;">Formateur</th><th colspan="3">${yP}</th><th colspan="3">${yN}</th></tr><tr><th>4 sem.</th><th>60 j</th><th>Total</th><th>4 sem.</th><th>60 j</th><th>Total</th></tr></thead><tbody>${noms.map(f => ligneAn(f)).join('')}${ligneAn(null, true)}</tbody></table></div>` };
       const mois = MF.map((m, i) => `<option value="${i}"${i === suClassIdx() ? ' selected' : ''}>${m} ${yN}</option>`).join('');
-      const classement = `<h5 class="su-h5" style="margin:22px 0 6px;">🏆 Classement des formateurs — suivis à 4 semaines et 60 jours <select id="suClassMois" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${mois}</select> <button type="button" class="rz-grid-btn" id="suClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h5><div id="suClassBox">${suClassHtml()}</div><p class="certif-sub" style="margin:4px 0 0;">Formateurs et responsables de zone.</p>`;
+      const classement = `<h5 class="su-h5" style="margin:22px 0 6px;">🏆 Classement des formateurs — suivis à 4 semaines et 60 jours <select id="suClassMois" style="font:inherit;font-size:13px;padding:4px 8px;margin-left:8px;border:1px solid var(--line);border-radius:8px;">${mois}</select> <button type="button" class="rz-grid-btn" id="suClassCopy" style="margin-left:6px;">📋 Copier pour le groupe</button></h5><div id="suClassBox">${suClassHtml()}</div><p class="certif-sub" style="margin:4px 0 0;">Formateurs uniquement.</p>`;
       return { cl: classement, tb: fmOnglets('📋 Nombre de suivis à 4 semaines et 60 jours, par formateur — ' + yN, [mensuel, trim, ann]) };
     })();
     const comsParQ = B.qs.filter(q => q.coms.length);
