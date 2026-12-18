@@ -1426,6 +1426,7 @@
     <button type="button" class="tab-group-btn" id="tabCertifGroupBtn" aria-expanded="false">Certification <span class="arrow">▾</span></button>
     <button class="tab-btn" data-tab="alternant">Alternant</button>
     <button class="tab-btn" data-tab="activite">Activité</button>
+    <button class="tab-btn" id="tabMaGrilleBtn" data-tab="ma-grille" style="display:none;">Ma grille d'évaluation</button>
   </nav>
   <div class="tabsub" id="certifSubnav" style="display:none;">
     <button class="tab-btn sub-btn" data-tab="certification">Certification formateurs</button>
@@ -1861,6 +1862,16 @@
     <div id="rzWrapProb"></div>
     <h4 class="rz-block-title" id="rzCertTitle" style="display:none;">RZ certifiés <span id="rzCertCount"></span></h4>
     <div id="rzWrapCertifies"></div>
+  </div>
+</section>
+
+<section id="tab-ma-grille" style="display:none;">
+  <div class="panel-block">
+    <div class="panel-head">
+      <h3>📋 Ma grille d'évaluation</h3>
+      <p>Voici les critères sur lesquels tu es évalué(e) à chaque trimestre. Un critère qui vaut plus de points compte davantage dans le résultat. Cette page est en lecture seule.</p>
+    </div>
+    <div id="maGrilleWrap"><p style="color:var(--ink-soft);font-size:13px;">Chargement…</p></div>
   </div>
 </section>
 
@@ -4872,6 +4883,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   const tabCertification = document.getElementById('tab-certification');
   const tabCertificationRz = document.getElementById('tab-certification-rz');
   const tabAlternant = document.getElementById('tab-alternant');
+  const tabMaGrille = document.getElementById('tab-ma-grille');
   const statsWrap = document.getElementById('statsWrap');
   const statsRowEl = document.getElementById('statsRow');
   const statsRowGestionEl = document.getElementById('statsRowGestion');
@@ -4911,6 +4923,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     certifGroupBtn.style.display = 'none';
     certifSubnav.style.display = 'none';
   }
+  const tabMaGrilleBtn = document.getElementById('tabMaGrilleBtn');
+  if(tabMaGrilleBtn && !canSeeCertifFM){ tabMaGrilleBtn.style.display = ''; }
   const tabCertifRZBtn = document.querySelector('.tab-btn[data-tab="certification-rz"]');
   if(tabCertifRZBtn && !canSeeCertif){ tabCertifRZBtn.style.display = 'none'; }
   certifGroupBtn.addEventListener('click', () => {
@@ -4918,6 +4932,26 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     setCertifMenu(open);
     if(open && !certifSubnav.querySelector('.sub-btn.active')) certifSubnav.querySelector('.sub-btn').click();
   });
+
+  // ---- Onglet « Ma grille d'évaluation » (formateurs, lecture seule) ----
+  let maGrilleChargee = false;
+  async function initMaGrille(){
+    const wrap = document.getElementById('maGrilleWrap');
+    if(!wrap || maGrilleChargee) return;
+    try{
+      const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(authBody({ sheet:'get_grille_formateur', targetRestaurant: currentRestaurant })) });
+      const d = await res.json();
+      if(!d.ok) throw new Error(d.error || 'Échec');
+      const form = rzNormForm(d.grille, 'formateur');
+      const poids = n => '<span class="rz-coef">' + rzNumFmt(n) + ' pt' + (n > 1 ? 's' : '') + '</span>';
+      wrap.innerHTML = '<p class="certif-sub" style="margin:0 0 4px;">Chaque critère rapporte son nombre de points : <b>OUI</b> = tous les points, <b>PARTIEL</b> = la moitié, <b>NON</b> = aucun. Le résultat d\'une rubrique est le total des points obtenus divisé par le total possible.</p>'
+        + form.sections.map(s => '<div class="rz-sec"><div class="rz-sec-head"><h4>' + rzEsc(s.titre) + '</h4></div>'
+          + s.lignes.map(l => '<div class="rz-line"><div class="rz-line-txt">' + rzEsc(l.t) + '</div>' + poids(l.c) + '</div>').join('') + '</div>').join('');
+      maGrilleChargee = true;
+    } catch(e){
+      wrap.innerHTML = '<p style="color:var(--ink-soft);font-size:13px;">La grille sera disponible après la mise à jour du serveur.</p>';
+    }
+  }
 
   let coutFormationLoadedOnce = false;
   let integrationLoadedOnce = false;
@@ -4942,7 +4976,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       tabCertification.style.display = tab === 'certification' ? '' : 'none';
       tabCertificationRz.style.display = tab === 'certification-rz' ? '' : 'none';
       tabAlternant.style.display = tab === 'alternant' ? '' : 'none';
-      statsWrap.style.display = (tab === 'polyvalence' || tab === 'comparaison' || tab === 'activite' || tab === 'planification' || tab === 'cout-formation' || tab === 'integration' || tab === 'suivis' || tab === 'certification' || tab === 'certification-rz' || tab === 'alternant') ? 'none' : '';
+      tabMaGrille.style.display = tab === 'ma-grille' ? '' : 'none';
+      statsWrap.style.display = (tab === 'polyvalence' || tab === 'comparaison' || tab === 'activite' || tab === 'planification' || tab === 'cout-formation' || tab === 'integration' || tab === 'suivis' || tab === 'certification' || tab === 'certification-rz' || tab === 'alternant' || tab === 'ma-grille') ? 'none' : '';
       statsRowEl.style.display = tab === 'formations' ? '' : 'none';
       statsRowGestionEl.style.display = tab === 'gestion' ? '' : 'none';
       if(tab === 'comparaison'){ renderComparaisonCharts(); renderComparaison(); renderComparatifAnnuel(); }
@@ -4955,6 +4990,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       if(tab === 'certification'){ initCertifTab(); }
       if(tab === 'suivis'){ initSuivisTab(); }
       if(tab === 'certification-rz'){ initRzTab(); }
+      if(tab === 'ma-grille'){ initMaGrille(); }
       if(tab === 'alternant' && !alternantLoadedOnce){
         alternantLoadedOnce = true;
         initAlternantTab();
