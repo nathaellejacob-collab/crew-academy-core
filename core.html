@@ -1687,7 +1687,6 @@
 
 <section id="tab-cout-formation" style="display:none;">
   <div class="poly-kpis" id="coutKpis" style="grid-template-columns:repeat(2,1fr);"></div>
-  <div id="coutClassement" style="margin-bottom:30px;"></div>
 
   <div class="panel-block">
     <div class="panel-head">
@@ -1774,6 +1773,7 @@
       <div id="tempsTabletteRefWrap"></div>
     </div>
   </div>
+  <div id="coutClassement" style="margin-top:30px;"></div>
 </section>
 
 <section id="tab-integration" style="display:none;">
@@ -8180,7 +8180,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const annees = []; for(let y = new Date().getFullYear() + 1; y >= new Date().getFullYear() - 1; y--) annees.push(String(y));
     const all = suLignes(), cnt = k => all.filter(l => l.statut === k).length;
     const lignes = all.filter(l => suFilter === 'all' || (suFilter === 'done' ? l.fait : !l.fait));
-    const pill = { retard:['red', 'En retard'], avenir:['gray', 'À venir'], sans:['amber', 'Fait · sans grille'], fait:['green', 'Réalisé'] };
+    const pill = { retard:['red', 'En retard'], avenir:['gray', 'À venir'], sans:['amber', 'Déjà réalisé'], fait:['green', 'Réalisé'] };
     const rows = lignes.map(l => {
       const safe = rzEsc(l.emp.nom), r = l.rec, p = r ? parseFloat(r.pct) : NaN;
       const btn = (lab, ro, cls) => `<button type="button" class="rz-grid-btn ${cls || ''}" data-su-nom="${safe}" data-su-type="${l.type}" data-su-ro="${ro ? 1 : 0}">${lab}</button>`;
@@ -8266,7 +8266,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année :
           <select id="suAnnee" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;">${annees.map(a => `<option value="${a}"${a === suAnnee ? ' selected' : ''}>${a}</option>`).join('')}</select></label>
         ${suCanGrid ? '<button type="button" class="rz-grid-btn" id="suEditGrid">⚙️ Modifier la grille des suivis</button>' : ''}</div>
-      <h4 class="rz-block-title">Suivis à 4 semaines et à 60 jours <span>(${cnt('retard')} en retard · ${cnt('avenir')} à venir · ${cnt('sans')} sans grille · ${cnt('fait')} réalisé${cnt('fait') > 1 ? 's' : ''})</span></h4>
+      <h4 class="rz-block-title">Suivis à 4 semaines et à 60 jours <span>(${cnt('retard')} en retard · ${cnt('avenir')} à venir · ${cnt('sans')} déjà réalisé${cnt('sans') > 1 ? 's' : ''} · ${cnt('fait')} avec grille)</span></h4>
       ${!all.length ? '<p style="color:var(--ink-soft);font-size:13px;">Aucun suivi prévu en ' + suAnnee + '.</p>' : (!lignes.length ? '<p style="color:var(--ink-soft);font-size:13px;">Rien à afficher avec ce filtre.</p>' : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr><th>Équipier</th><th>Suivi</th><th data-tip="Date limite : 1 mois (4 semaines) ou 60 jours après l'entrée">Échéance</th><th>Statut</th><th>Réalisé le</th><th>Réalisé par</th><th data-tip="Part de réponses positives de l'équipier aux questions de la grille">Satisfaction</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`)}
       ${suCanGrid ? `<h4 class="rz-block-title" style="margin-top:26px;">Bilan ${suAnnee} de notre accueil et de notre formation <span>(${nb30} suivi${nb30 > 1 ? 's' : ''} à 4 semaines · ${nb60} à 60 jours)</span></h4>
       ${!B.recs.length ? '<p style="color:var(--ink-soft);font-size:13px;">Le bilan apparaît dès qu\'un suivi est enregistré avec sa grille.</p>' : `
