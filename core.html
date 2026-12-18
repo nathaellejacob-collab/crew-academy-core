@@ -7107,6 +7107,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     if(!r) return '<span style="color:var(--ink-soft);">—</span>';
     return `<div class="rz-slot"><span class="action-pill ${rzCls(r.m)} rz-big">${rzFmtPct(r.m)}</span><span class="rz-prime">Prime : ${r.prime} €</span><span class="rz-meta">${r.n === 2 ? 'moyenne des 2 certifications' : 'provisoire : 1 certification sur 2'}</span></div>`;
   }
+  const rzPeutCertifier = () => isGerant || (isResponsableLevelRole(sessionRole) && !['Responsable de zone', 'Manager'].includes(String(sessionRole || '').trim()));
   function rzTypeSelect(rec){
     return `<select class="certif-input rz-in" data-nom="${rzEsc(rec.nom)}" data-champ="type" style="max-width:130px;">
       <option value="probatoire"${rec.type === 'probatoire' ? ' selected' : ''}>Probatoire</option>
@@ -7163,7 +7164,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const rzDeja = new Set();  // une seule poubelle « Retirer ce RZ » par RZ (sur sa 1re ligne)
     const cNom = (l, extra) => {
       const r = l.rec, pret = r.type === 'probatoire' && r.c1Date && r.c2Date && rzPct(r.c1Pct) !== null && rzPct(r.c2Pct) !== null;
-      const btn = (isGerant && pret && !(r.pret && !l.fait) && (!l.slot || l.slot === 'c1')) ? `<div style="margin-top:6px;"><button type="button" class="rz-certifier-btn" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;" data-nom="${rzEsc(r.nom)}" title="Les 2 certifications sont faites : passer ce RZ en poste">🎓 Certifier RZ</button></div>` : '';
+      const btn = (rzPeutCertifier() && pret && !(r.pret && !l.fait) && (!l.slot || l.slot === 'c1')) ? `<div style="margin-top:6px;"><button type="button" class="rz-certifier-btn" style="border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;" data-nom="${rzEsc(r.nom)}" title="Les 2 certifications sont faites : passer ce RZ en poste">🎓 Certifier RZ</button></div>` : '';
       const premiere = !rzDeja.has(r.nom); rzDeja.add(r.nom);
       const retirer = premiere ? `<div style="margin-top:6px;"><button type="button" class="rz-delete-btn" data-nom="${rzEsc(r.nom)}" title="Retirer ce RZ du suivi (ajouté par erreur)" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;padding:0;">🗑️ Retirer ce RZ</button></div>` : '';
       // Date de certification RZ : celle du clic sur « Certifier RZ » ; pour les anciens RZ « en poste », la date de leur dernière certification.
@@ -7203,7 +7204,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           <th>Responsable de zone</th><th data-tip="Dates de début et de fin de la période probatoire">Période probatoire</th>
           <th data-tip="Date à laquelle le RZ a été vu par le superviseur">Vu par le superviseur</th><th data-tip="Date à laquelle le RZ est jugé prêt à être certifié">Prêt à être certifié</th><th>Certification</th>
           <th data-tip="Date à laquelle tu prévois de réaliser la certification">Date prévue</th><th>Statut</th><th>Résultat</th><th></th></tr></thead><tbody>
-          ${lb.map(l => { const m = rzStatutProb(l.rec).m; return `<tr class="${cls(l)}">${cNom(l, (m === null ? '' : `<span class="certif-sub">Moyenne : ${rzFmtPct(m)}</span>`) + (l.rec.pret && !l.fait ? `<div style="margin-top:4px;">${isGerant ? `<button type="button" class="action-pill plum rz-certifier-btn" data-nom="${rzEsc(l.rec.nom)}" title="Cliquer pour certifier ce RZ" style="border:none;font:inherit;cursor:pointer;">🎯 Prêt à être certifié · <u>Certifier</u></button>` : '<span class="action-pill plum">🎯 Prêt à être certifié</span>'}</div>` : ''))}
+          ${lb.map(l => { const m = rzStatutProb(l.rec).m; return `<tr class="${cls(l)}">${cNom(l, (m === null ? '' : `<span class="certif-sub">Moyenne : ${rzFmtPct(m)}</span>`) + (l.rec.pret && !l.fait ? `<div style="margin-top:4px;">${rzPeutCertifier() ? `<button type="button" class="action-pill plum rz-certifier-btn" data-nom="${rzEsc(l.rec.nom)}" title="Cliquer pour certifier ce RZ" style="border:none;font:inherit;cursor:pointer;">🎯 Prêt à être certifié · <u>Certifier</u></button>` : '<span class="action-pill plum">🎯 Prêt à être certifié</span>'}</div>` : ''))}
             <td><div style="display:grid;grid-template-columns:auto 140px;gap:4px 6px;align-items:center;justify-content:center;">${dt(l.rec, 'probDu', 'Du')}${dt(l.rec, 'probAu', 'Au')}</div></td>
             <td><input type="date" class="certif-input rz-in" data-nom="${rzEsc(l.rec.nom)}" data-champ="vu" value="${rzEsc(l.rec.vu)}"></td>
             <td><input type="date" class="certif-input rz-in" data-nom="${rzEsc(l.rec.nom)}" data-champ="pret" value="${rzEsc(l.rec.pret || '')}"></td>
