@@ -7184,7 +7184,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       <th>Responsable de zone</th><th data-tip="Date à laquelle le RZ a été certifié (clic sur « Certifier RZ »)">Certifié RZ le</th><th>Moyenne probatoire</th><th></th></tr></thead><tbody>
       ${certifies.map(r => { const d = r.certifieLe || [r.c3Date, r.c2Date, r.c1Date].filter(Boolean).sort().pop() || ''; const m = rzStatutProb(r).m;
         return `<tr><td><b>${displayName(r.nom)}</b> <span class="action-pill green">🎓 RZ</span></td><td>${d ? rzFrD(d) : '—'}</td><td>${m === null ? '—' : rzFmtPct(m)}</td>
-        <td><button type="button" class="rz-unrz-btn" data-nom="${rzEsc(r.nom)}" title="Remettre ce RZ en période probatoire (certifié par erreur)" style="border:none;background:none;color:var(--red);cursor:pointer;font:inherit;font-size:12px;font-weight:700;">↩️ Remettre en probatoire</button></td></tr>`; }).join('')}
+        <td><select class="certif-input rz-statut-sel" data-nom="${rzEsc(r.nom)}" style="max-width:190px;"><option value="">Changer le statut…</option><option value="prob">↩️ Remettre en probatoire</option><option value="del">🗑️ Passé manager (retirer)</option></select></td></tr>`; }).join('')}
       </tbody></table></div>`;
     const lp = all.filter(l => l.poste && filtre(l));
     rzWrapPoste.innerHTML = !lp.length ? vide(true) : `<div class="matrix-wrap"><table class="matrix-table"><thead><tr>
@@ -7235,6 +7235,18 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       btn.addEventListener('click', async () => {
         if(!window.confirm('Retirer ' + displayName(btn.dataset.nom) + ' du suivi de certification RZ ?\n\nSes dates, ses % et ses grilles seront supprimés. Cette action est définitive.')) return;
         await rzAppel({sheet:'delete_certification_rz', nom: btn.dataset.nom});
+      });
+    });
+    document.getElementById('rzTab').querySelectorAll('.rz-statut-sel').forEach(sel => {
+      sel.addEventListener('change', async () => {
+        const nom = sel.dataset.nom, v = sel.value; sel.value = '';
+        if(v === 'prob'){
+          if(!window.confirm('Remettre ' + displayName(nom) + ' en période probatoire ?\n\nIl ne sera plus « RZ certifié » et reviendra dans le tableau de la période probatoire.')) return;
+          await rzAppel({sheet:'update_certification_rz', nom, champs: {type: 'probatoire'}});
+        } else if(v === 'del'){
+          if(!window.confirm('Retirer ' + displayName(nom) + ' du suivi de certification RZ (passé manager, parti…) ?\n\nSes dates, ses % et ses grilles seront supprimés. Cette action est définitive.')) return;
+          await rzAppel({sheet:'delete_certification_rz', nom});
+        }
       });
     });
     document.getElementById('rzTab').querySelectorAll('.rz-unrz-btn').forEach(btn => {
