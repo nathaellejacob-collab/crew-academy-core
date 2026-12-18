@@ -1654,10 +1654,12 @@
     </div>
     <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
       <button type="button" id="generatePlanningBtn" class="planning-generate-btn">🧮 Générer le planning du mois</button>
+      <button type="button" id="addPlanningBtn" class="verif-folder-btn" style="display:none;">➕ Ajouter une formation</button>
       <label for="planningMonthSelect" style="font-size:12px; font-weight:700; color:var(--ink-soft);">Mois affiché :</label>
       <select id="planningMonthSelect" class="planning-month-select"></select>
       <button type="button" id="imprimerPlanningBtn" class="verif-folder-btn">🖨️ Imprimer / PDF</button>
     </div>
+    <div id="addPlanningForm" style="display:none; margin:10px 0; padding:12px 14px; border:1px solid var(--line,#e0e0e0); border-radius:10px; background:var(--bg-soft,#f7f8fa);"></div>
     <div id="planningSummary" class="planning-summary"></div>
     <div id="planningResults"></div>
   </div>
@@ -10197,6 +10199,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           ` : ''}
           ${canManagePlanning ? `
             <div class="pp-actions">
+              ${(!isIgnore && !isValide) ? '<button type="button" class="planning-edit-btn verif-folder-btn">✏️ Modifier</button>' : ''}
               ${!isIgnore ? `<button type="button" class="planning-ignore-btn${isValide ? ' planning-ignore-validated' : ''}"${isValide ? ' title="Retire cette formation réalisée de la liste et libère la place pour en planifier une nouvelle"' : ''}>✗ Ignorer</button>` : ''}
               ${isIgnore ? '<button type="button" class="planning-undo-history-btn">↩ Remettre en attente</button>' : ''}
             </div>
@@ -10250,6 +10253,8 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     if(canManagePlanning){
       wrap.querySelectorAll('.planning-proposal').forEach(row => {
         const rowIndex = Number(row.dataset.row);
+        const editBtn = row.querySelector('.planning-edit-btn');
+        if(editBtn) editBtn.addEventListener('click', () => ouvrirEditeurPlanning(row, rowIndex));
         const ignoreBtn = row.querySelector('.planning-ignore-btn');
         const undoBtn = row.querySelector('.planning-undo-history-btn');
         if(ignoreBtn) ignoreBtn.addEventListener('click', async (ev) => {
@@ -10378,6 +10383,14 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         const estGenerable = currentViewedMonth === data.currentMonth || currentViewedMonth === data.nextMonth;
         genBtn.disabled = !estGenerable;
         genBtn.title = estGenerable ? '' : "Générer n'est possible que pour le mois en cours ou le mois suivant.";
+      }
+      const addBtn0 = document.getElementById('addPlanningBtn');
+      if(addBtn0 && canManagePlanning){
+        const okMois = currentViewedMonth === data.currentMonth || currentViewedMonth === data.nextMonth;
+        addBtn0.style.display = '';
+        addBtn0.disabled = !okMois;
+        addBtn0.title = okMois ? '' : "Ajouter n'est possible que pour le mois en cours ou le mois suivant.";
+        if(!okMois){ const f0 = document.getElementById('addPlanningForm'); if(f0) f0.style.display = 'none'; }
       }
       renderPersistedPlanning(data.proposals || []);
     } catch(err){
@@ -10531,6 +10544,148 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
           generatePlanningBtn.textContent = '🧮 Générer le planning du mois';
         }
       });
+    }
+  }
+
+  // ➕ Ajout / ✏️ modification manuelle d'une formation (sans l'IA), avec les mêmes règles que la
+  // génération : 2 par formateur, 2 par équipier, 3 par poste, pas de doublon. Le serveur re-vérifie tout.
+  async function contextePlanning(exclureRow){
+    const post = (body) => fetch(APPS_SCRIPT_URL, { method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify(authBody(body)) }).then(r => r.json());
+    const data = await post({ sheet: 'get_formateur_competences', targetRestaurant: currentRestaurant });
+    if(!data.ok) throw new Error(data.error || 'Erreur de chargement');
+    const exAll = await post({ sheet: 'get_planning', mois: '__ALL__', targetRestaurant: currentRestaurant });
+    const cF = {}, cE = {}, cP = {}, used = new Set();
+    const moisProches = new Set([moisDecale(currentViewedMonth, -1), currentViewedMonth, moisDecale(currentViewedMonth, 1)]);
+    (exAll.proposals || []).forEach(p => {
+      if(exclureRow && p.rowIndex === exclureRow) return;
+      if(p.statut !== 'Ignoré'){
+        if(moisProches.has(p.mois) || !/^\d{4}-\d{2}$/.test(p.mois || '')) used.add(p.equipier + '|' + p.posteLabel);
+        if(p.mois === currentViewedMonth){
+          cF[p.formateur] = (cF[p.formateur] || 0) + 1;
+          cE[p.equipier] = (cE[p.equipier] || 0) + 1;
+          cP[normLabel(p.posteLabel)] = (cP[normLabel(p.posteLabel)] || 0) + 1;
+        }
+      } else if(moisProches.has(p.mois)){
+        used.add(p.equipier + '|' + p.posteLabel);
+      }
+    });
+    return { post, formateurs: data.formateurs || [], cF, cE, cP, used, needs: computePlanningNeeds() };
+  }
+
+  // Construit les 3 menus liés (formateur → équipier → formation) dans `box`.
+  // `init` (modification) = { formateur, equipier, posteLabel } : la ligne actuelle reste toujours choisissable.
+  function construireFormulairePlanning(box, ctx, init, labelOk, onSubmit){
+    const { formateurs, cF, cE, cP, used, needs } = ctx;
+    const initPoste = init ? POSTES.find(x => normLabel(x.label) === normLabel(init.posteLabel)) : null;
+    const optF = formateurs.map(f => {
+      const n = cF[f.nom] || 0;
+      const plein = n >= 2 && !(init && init.formateur === f.nom);
+      return `<option value="${escHtml(f.nom)}" ${plein ? 'disabled' : ''}>${escHtml(displayName(f.nom))} (${n}/2)${plein ? ' — complet' : ''}</option>`;
+    }).join('');
+    const aide = 'Maximum 2 formations par formateur et par équipier, et un même poste jamais plus de 3 fois dans le mois.';
+    box.innerHTML = `
+      <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+        <label style="font-size:12px; font-weight:700;">Formateur<br><select class="planning-month-select pl-f"><option value="">— choisir —</option>${optF}</select></label>
+        <label style="font-size:12px; font-weight:700;">Équipier<br><select class="planning-month-select pl-e" disabled><option value="">— choisir —</option></select></label>
+        <label style="font-size:12px; font-weight:700;">Formation<br><select class="planning-month-select pl-p" disabled><option value="">— choisir —</option></select></label>
+        <button type="button" class="planning-generate-btn pl-ok" disabled>${labelOk}</button>
+        <button type="button" class="verif-folder-btn pl-cancel">Annuler</button>
+      </div>
+      <p class="pl-msg" style="font-size:11px; color:var(--ink-soft); margin:8px 0 0;">${aide}</p>`;
+    const sF = box.querySelector('.pl-f'), sE = box.querySelector('.pl-e'), sP = box.querySelector('.pl-p');
+    const ok = box.querySelector('.pl-ok'), msg = box.querySelector('.pl-msg');
+    const postesPour = (fNom, eNom) => {
+      const f = formateurs.find(x => x.nom === fNom);
+      const keys = new Set(needs[eNom] || []);
+      if(init && initPoste && eNom === init.equipier) keys.add(initPoste.key);
+      return [...keys].map(k => POSTES.findIndex(x => x.key === k)).filter(ix => ix !== -1).map(ix => ({ po: POSTES[ix], ix }))
+        .filter(({ po, ix }) => (f && f.competences[ix]) || (init && fNom === init.formateur && initPoste && po.key === initPoste.key))
+        .map(x => x.po)
+        .filter(po => !used.has(eNom + '|' + po.label) && (cP[normLabel(po.label)] || 0) < MAX_PROPOSITIONS_PAR_POSTE);
+    };
+    const remplirE = () => {
+      const fNom = sF.value;
+      const eqs = Object.keys(needs).concat(init && !needs[init.equipier] ? [init.equipier] : [])
+        .filter(e => ((cE[e] || 0) < MAX_FORMATIONS_PAR_EQUIPIER) && postesPour(fNom, e).length)
+        .sort((a, b) => displayName(a).localeCompare(displayName(b), 'fr'));
+      sE.innerHTML = '<option value="">— choisir —</option>' + eqs.map(e => `<option value="${escHtml(e)}">${escHtml(displayName(e))}</option>`).join('');
+      sE.disabled = !fNom; sP.innerHTML = '<option value="">— choisir —</option>'; sP.disabled = true; ok.disabled = true;
+      msg.style.color = ''; msg.textContent = fNom && !eqs.length ? 'Aucun équipier disponible pour ce formateur (compétences, plafonds ou formations déjà proposées).' : aide;
+    };
+    const remplirP = () => {
+      const ps = sE.value ? postesPour(sF.value, sE.value) : [];
+      sP.innerHTML = '<option value="">— choisir —</option>' + ps.map(po => `<option value="${escHtml(po.key)}">${escHtml(po.label)}</option>`).join('');
+      sP.disabled = !sE.value; ok.disabled = true;
+    };
+    sF.addEventListener('change', remplirE);
+    sE.addEventListener('change', remplirP);
+    sP.addEventListener('change', () => { ok.disabled = !sP.value; });
+    box.querySelector('.pl-cancel').addEventListener('click', () => { box.style.display = 'none'; if(init) box.innerHTML = ''; });
+    ok.addEventListener('click', async () => {
+      const po = POSTES.find(x => x.key === sP.value);
+      if(!po) return;
+      ok.disabled = true; const txt = ok.textContent; ok.textContent = '…';
+      try{
+        const l = sousPostesDeLabel(po.label);
+        await onSubmit({ formateur: sF.value, equipier: sE.value, posteKey: po.key, posteLabel: po.label, sousPoste: l.length ? l[0] : '' });
+      } catch(err){
+        msg.style.color = 'var(--red)'; msg.textContent = 'Erreur : ' + err.message;
+        ok.textContent = txt; ok.disabled = false;
+      }
+    });
+    if(init){
+      sF.value = init.formateur; remplirE();
+      sE.value = init.equipier; remplirP();
+      if(initPoste) sP.value = initPoste.key;
+      ok.disabled = !sP.value;
+    }
+  }
+
+  const addPlanningBtn = document.getElementById('addPlanningBtn');
+  const addPlanningForm = document.getElementById('addPlanningForm');
+  if(addPlanningBtn && addPlanningForm && canManagePlanning){
+    addPlanningBtn.addEventListener('click', async () => {
+      if(addPlanningForm.style.display !== 'none'){ addPlanningForm.style.display = 'none'; return; }
+      addPlanningForm.style.display = '';
+      addPlanningForm.innerHTML = '<p class="planning-empty">Chargement…</p>';
+      try{
+        const ctx = await contextePlanning(null);
+        construireFormulairePlanning(addPlanningForm, ctx, null, 'Ajouter', async (np) => {
+          const r = await ctx.post({ sheet: 'append_planning_proposals', proposals: [np], moisCible: currentViewedMonth, targetRestaurant: currentRestaurant });
+          if(!r.ok) throw new Error(r.error || "Échec de l'enregistrement");
+          const bien = (r.proposals || []).some(p => p.formateur === np.formateur && p.equipier === np.equipier && p.posteLabel === np.posteLabel);
+          if(!bien) throw new Error("Cette formation n'a pas pu être ajoutée (plafond atteint ou déjà proposée).");
+          currentViewedMonth = r.moisGenere || currentViewedMonth;
+          populateMonthSelect(r.months || [], r.currentMonth, currentViewedMonth, r.nextMonth);
+          renderPersistedPlanning(r.proposals || []);
+          addPlanningForm.style.display = 'none';
+        });
+      } catch(err){
+        addPlanningForm.innerHTML = '<p class="planning-empty" style="color:var(--red);">Erreur : ' + err.message + '</p>';
+      }
+    });
+  }
+
+  // ✏️ Modifier une formation déjà planifiée (encore « Proposé ») : formateur, équipier, poste.
+  async function ouvrirEditeurPlanning(rowEl, rowIndex){
+    const deja = rowEl.nextElementSibling;
+    if(deja && deja.classList.contains('pp-editor')){ deja.remove(); return; }
+    const prop = (lastPlanningProposals || []).find(x => x.rowIndex === rowIndex);
+    if(!prop) return;
+    const box = document.createElement('div');
+    box.className = 'pp-editor';
+    box.style.cssText = 'margin:-4px 0 10px; padding:12px 14px; border:1px solid var(--line,#e0e0e0); border-radius:10px; background:var(--bg-soft,#f7f8fa);';
+    box.innerHTML = '<p class="planning-empty">Chargement…</p>';
+    rowEl.after(box);
+    try{
+      const ctx = await contextePlanning(rowIndex);
+      construireFormulairePlanning(box, ctx, { formateur: prop.formateur, equipier: prop.equipier, posteLabel: prop.posteLabel }, 'Enregistrer', async (np) => {
+        const r = await ctx.post({ sheet: 'update_planning_proposal', rowIndex, nouveauFormateur: np.formateur, equipier: np.equipier, posteLabel: np.posteLabel, sousPoste: np.sousPoste, targetRestaurant: currentRestaurant });
+        if(!r.ok) throw new Error(r.error || "Échec de l'enregistrement");
+        renderPersistedPlanning(r.proposals || []);
+      });
+    } catch(err){
+      box.innerHTML = '<p class="planning-empty" style="color:var(--red);">Erreur : ' + err.message + '</p>';
     }
   }
 
