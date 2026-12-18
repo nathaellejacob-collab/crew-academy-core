@@ -6660,6 +6660,20 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     });
   }
 
+  // Un formateur certifié quitte « Formations obligatoires » et « Postes & Polyvalence » pour « Équipe de gestion »
+  // (ses dates de formations obligatoires sont reprises). Appelé après chaque certification et à l'ouverture du suivi.
+  async function passageGestionCertifies(){
+    try{
+      const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+        body: JSON.stringify(authBody({ sheet:'passer_formateurs_certifies_gestion', targetRestaurant: currentRestaurant })) });
+      const d = await res.json();
+      if(!d.ok || !(d.deplaces || []).length) return false;
+      alert(d.deplaces.map(displayName).join(', ') + (d.deplaces.length > 1 ? ' sont certifiés' : ' est certifié(e)') + ' : ' + (d.deplaces.length > 1 ? 'ils quittent' : 'il/elle quitte') + ' « Formations obligatoires » et « Postes & Polyvalence » et ' + (d.deplaces.length > 1 ? 'passent' : 'passe') + ' dans « Formations obligatoires EDG » (Équipe de gestion), avec leurs dates de formations. La page va se recharger.');
+      location.reload();
+      return true;
+    } catch(e){ return false; }
+  }
+
   async function certifAppel(corps){
     try{
       const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -6669,6 +6683,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       certifRecords = data.records || [];
       certifCanEdit = !!data.canEdit;
       renderCertifTable();
+      if(corps.sheet === 'update_certification_formateur' && corps.champs && Object.prototype.hasOwnProperty.call(corps.champs, 'certifie')) await passageGestionCertifies();
       return true;
     } catch(err){
       alert('Erreur : ' + err.message);
@@ -6697,7 +6712,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       certifRecords = dRec.records || [];
       certifCanEdit = !!dRec.canEdit;
       renderCertifTable();
-      if(certifCanEdit){ fmInit(); fbInit(); }
+      if(certifCanEdit){ fmInit(); fbInit(); await passageGestionCertifies(); }
     } catch(err){
       certifTableWrap.innerHTML = '<p style="color:var(--red);font-size:13px;">Erreur de chargement : ' + err.message + '</p>';
     }
