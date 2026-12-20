@@ -5770,7 +5770,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
 
   // ---------------- Coût de la formation (onglet à part entière) ----------------
   const MOIS_LABELS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
-  const FORMATIONS_SPECIALES = ['INTEGRATION OPERATIONNEL', 'SUIVI DE FORMATION'];
+  // « SUIVI DE FORMATION » n'est plus proposé comme formation : on choisit le poste puis « Type de session » = Suivi.
+  // (les anciennes lignes « SUIVI DE FORMATION » restent comptées comme suivis, voir coutEstSuivi)
+  const FORMATIONS_SPECIALES = ['INTEGRATION OPERATIONNEL'];
   const addCoutFormationForm = document.getElementById('addCoutFormationForm');
   const coutDateInput = document.getElementById('coutDate');
   const coutFormateurSelect = document.getElementById('coutFormateur');
