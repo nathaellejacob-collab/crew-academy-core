@@ -1871,7 +1871,7 @@
   <div class="panel-block">
     <div class="panel-head">
       <h3>📋 Ma grille d'évaluation</h3>
-      <p>Voici les critères sur lesquels tu es évalué(e) à chaque trimestre. Un critère qui vaut plus de points compte davantage dans le résultat. Cette page est en lecture seule.</p>
+      <p>Voici les critères sur lesquels tu es évalué(e) à chaque trimestre. Tu peux aussi remplir ton auto-évaluation : trimestre par trimestre, puis ton bilan de juillet et ton évaluation annuelle.</p>
     </div>
     <div id="maGrilleWrap"><p style="color:var(--ink-soft);font-size:13px;">Chargement…</p></div>
   </div>
@@ -4935,24 +4935,101 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     if(open && !certifSubnav.querySelector('.sub-btn.active')) certifSubnav.querySelector('.sub-btn').click();
   });
 
-  // ---- Onglet « Ma grille d'évaluation » (formateurs, lecture seule) ----
+  // ---- Onglet « Ma grille d'évaluation » : critères + auto-évaluation du formateur ----
+  //  Le formateur remplit sa propre grille (trimestres) ou rédige son bilan (juillet, annuel). Rien n'est verrouillé : il corrige quand il veut.
+  //  Il ne voit jamais l'évaluation du manager. Le site ne lui calcule aucun résumé : le bilan est un temps de réflexion.
+  const AE_PERIODES = [['t1', '1er trimestre'], ['t2', '2e trimestre'], ['bilan', 'Bilan de juillet'], ['t3', '3e trimestre'], ['t4', '4e trimestre'], ['annuel', 'Évaluation annuelle']];
+  const AE_OPTS = [['OUI', 'OUI'], ['PARTIELLEMENT', 'PARTIEL'], ['NON', 'NON']];
+  const AE_QUESTIONS = {
+    bilan: [['q1', 'De quoi suis-je le plus fier(e) sur ces 6 mois ?'], ['q2', 'Qu\'est-ce qui a été difficile, et pourquoi ?'], ['q3', 'Que veux-je améliorer d\'ici la fin de l\'année, et comment ?']],
+    annuel: [['q1', 'De quoi suis-je le plus fier(e) cette année ?'], ['q2', 'Qu\'est-ce qui a été difficile, et pourquoi ?'], ['q3', 'Qu\'est-ce que j\'ai appris, et qu\'est-ce qui a changé chez moi ?'], ['q4', 'Quels objectifs est-ce que je me fixe pour l\'année suivante ?'], ['q5', 'Quelle évolution ou quel développement personnel est-ce que je souhaite ?']]
+  };
+  const aeMajFr = s => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' à ' + m[4] + ':' + m[5] : ''; };
+  let maGrilleForm = null, aeAnnee = String(new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0)), aePer = 't1', aeData = {}, aeRep = {}, aeCom = '', aeMsg = '';
+  async function aeAppel(corps){
+    const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(authBody(Object.assign({ targetRestaurant: currentRestaurant }, corps))) });
+    const d = await res.json();
+    if(!d.ok) throw new Error(d.error || 'Échec');
+    return d;
+  }
+  async function aeCharger(){
+    aeData = {};
+    const d = await aeAppel({ sheet:'get_autoeval_formateur', nom: sessionFormateur, annee: aeAnnee });
+    (d.autoevals || []).forEach(x => { aeData[x.periode] = x; });
+  }
+  function aeChoisir(per){
+    aePer = per; aeMsg = '';
+    const x = aeData[per];
+    aeRep = Object.assign({}, x ? x.reponses : {}); delete aeRep._grille;
+    aeCom = x ? (x.commentaire || '') : '';
+    aeDessiner();
+  }
+  function aeDessiner(){
+    const wrap = document.getElementById('maGrilleWrap'), form = maGrilleForm; if(!wrap || !form) return;
+    const poids = n => '<span class="rz-coef">' + rzNumFmt(n) + ' pt' + (n > 1 ? 's' : '') + '</span>';
+    const ta = (id, val, rows) => '<textarea id="' + id + '" rows="' + (rows || 3) + '" maxlength="2000" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px;">' + rzEsc(val || '') + '</textarea>';
+    const x = aeData[aePer];
+    let corps;
+    if(aePer.charAt(0) === 't'){
+      corps = '<p class="certif-sub" style="margin:0 0 4px;">Pour chaque critère, réponds <b>OUI</b>, <b>PARTIEL</b> ou <b>NON</b> comme tu le ressens, et ajoute un commentaire si tu veux. Un critère qui vaut plus de points compte davantage.</p>'
+        + form.sections.map((s, si) => '<div class="rz-sec"><div class="rz-sec-head"><h4>' + rzEsc(s.titre) + '</h4></div>'
+          + s.lignes.map((l, li) => '<div class="rz-line"><div class="rz-line-txt">' + rzEsc(l.t) + ' ' + poids(l.c) + '</div><div class="rz-opts">'
+            + AE_OPTS.map(([val, lab]) => '<label class="rz-opt rz-opt-' + (val === 'PARTIELLEMENT' ? 'E' : val) + '"><input type="radio" name="ae_' + si + '_' + li + '" value="' + val + '" data-ae="' + si + '-' + li + '"' + (aeRep[si + '-' + li] === val ? ' checked' : '') + '><span>' + lab + '</span></label>').join('')
+            + '</div><input type="text" class="rz-line-com" data-aec="' + si + '-' + li + '" value="' + rzEsc(aeRep['c' + si + '-' + li] || '') + '" maxlength="300" placeholder="Commentaire"></div>').join('') + '</div>').join('')
+        + '<label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Mon commentaire sur ce trimestre' + ta('aeCom', aeCom, 3) + '</label>';
+    } else {
+      corps = '<p class="certif-sub" style="margin:0 0 4px;">Prends un moment pour réfléchir et écris avec tes mots. Le site ne te fait aucun résumé : ce temps est le tien.</p>'
+        + AE_QUESTIONS[aePer].map(([k, q]) => '<label style="display:block;font-size:13px;font-weight:700;margin-top:14px;">' + rzEsc(q) + ta('aeq_' + k, aeRep[k], 4) + '</label>').join('');
+    }
+    wrap.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">'
+        + '<label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année <select id="aeAnnee" style="font:inherit;padding:4px 6px;">' + [Number(aeAnnee), Number(aeAnnee) - 1].map(y => '<option value="' + y + '"' + (String(y) === aeAnnee ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>'
+        + AE_PERIODES.map(([k, lab]) => '<button type="button" class="restriction-toggle-btn ae-per' + (k === aePer ? ' su-menu-on' : '') + '" data-per="' + k + '"' + (k === aePer ? ' style="border-color:var(--amber-dark);color:var(--amber-dark);"' : '') + '>' + lab + (aeData[k] ? ' ✓' : '') + '</button>').join('') + '</div>'
+      + '<h4 style="margin:0 0 6px;">Mon auto-évaluation — ' + rzEsc(AE_PERIODES.find(p => p[0] === aePer)[1]) + ' ' + rzEsc(aeAnnee) + '</h4>'
+      + corps
+      + '<div class="modal-error" id="aeError" style="display:none;"></div>'
+      + '<div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px;"><button type="button" id="aeSave">Enregistrer mon auto-évaluation</button><span class="certif-sub" id="aeInfo" style="margin:0;">'
+      + (aeMsg || (x && x.maj ? 'Enregistrée le ' + aeMajFr(x.maj) + '. Tu peux la modifier à tout moment.' : 'Ton auto-évaluation est enregistrée quand tu cliques sur le bouton. Tu peux la modifier à tout moment.')) + '</span></div>';
+    wrap.querySelector('#aeAnnee').addEventListener('change', async e => { aeAnnee = e.target.value; try{ await aeCharger(); }catch(err){} aeChoisir(aePer); });
+    wrap.querySelectorAll('.ae-per').forEach(b => b.addEventListener('click', () => aeChoisir(b.dataset.per)));
+    wrap.querySelectorAll('input[type=radio][data-ae]').forEach(r => r.addEventListener('change', () => { aeRep[r.dataset.ae] = r.value; }));
+    wrap.querySelectorAll('input[data-aec]').forEach(i => i.addEventListener('input', () => { aeRep['c' + i.dataset.aec] = i.value; }));
+    const com = wrap.querySelector('#aeCom'); if(com) com.addEventListener('input', () => { aeCom = com.value; });
+    wrap.querySelectorAll('textarea[id^=aeq_]').forEach(t => t.addEventListener('input', () => { aeRep[t.id.slice(4)] = t.value; }));
+    wrap.querySelector('#aeSave').addEventListener('click', aeEnregistrer);
+  }
+  async function aeEnregistrer(){
+    const err = document.getElementById('aeError'), btn = document.getElementById('aeSave'); err.style.display = 'none';
+    const a = aePer.charAt(0) === 't' ? Object.keys(aeRep).some(k => /^\d+-\d+$/.test(k) && aeRep[k]) || Object.keys(aeRep).some(k => /^c/.test(k) && aeRep[k]) || aeCom.trim() : Object.keys(aeRep).some(k => /^q\d$/.test(k) && String(aeRep[k] || '').trim());
+    if(!a){ err.textContent = 'Réponds à au moins une question avant d\'enregistrer.'; err.style.display = 'block'; return; }
+    const reponses = Object.assign({}, aeRep); if(aePer.charAt(0) === 't') reponses._grille = maGrilleForm;
+    btn.disabled = true;
+    try{
+      const d = await aeAppel({ sheet:'save_autoeval_formateur', nom: sessionFormateur, annee: aeAnnee, periode: aePer, reponses, commentaire: aeCom });
+      aeData = {}; (d.autoevals || []).forEach(x => { aeData[x.periode] = x; });
+      aeMsg = 'Enregistrée le ' + aeMajFr(aeData[aePer] && aeData[aePer].maj) + '. Tu peux la modifier à tout moment.';
+      aeDessiner();
+    } catch(e){ err.textContent = e.message; err.style.display = 'block'; btn.disabled = false; }
+  }
   let maGrilleChargee = false;
   async function initMaGrille(){
     const wrap = document.getElementById('maGrilleWrap');
     if(!wrap || maGrilleChargee) return;
     try{
-      const res = await fetch(APPS_SCRIPT_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(authBody({ sheet:'get_grille_formateur', targetRestaurant: currentRestaurant })) });
-      const d = await res.json();
-      if(!d.ok) throw new Error(d.error || 'Échec');
-      const form = rzNormForm(d.grille, 'formateur');
-      const poids = n => '<span class="rz-coef">' + rzNumFmt(n) + ' pt' + (n > 1 ? 's' : '') + '</span>';
-      wrap.innerHTML = '<p class="certif-sub" style="margin:0 0 4px;">Chaque critère rapporte son nombre de points : <b>OUI</b> = tous les points, <b>PARTIEL</b> = la moitié, <b>NON</b> = aucun. Le résultat d\'une rubrique est le total des points obtenus divisé par le total possible.</p>'
-        + form.sections.map(s => '<div class="rz-sec"><div class="rz-sec-head"><h4>' + rzEsc(s.titre) + '</h4></div>'
-          + s.lignes.map(l => '<div class="rz-line"><div class="rz-line-txt">' + rzEsc(l.t) + '</div>' + poids(l.c) + '</div>').join('') + '</div>').join('');
+      const d = await aeAppel({ sheet:'get_grille_formateur' });
+      maGrilleForm = rzNormForm(d.grille, 'formateur');
       maGrilleChargee = true;
     } catch(e){
       wrap.innerHTML = '<p style="color:var(--ink-soft);font-size:13px;">La grille sera disponible après la mise à jour du serveur.</p>';
+      return;
     }
+    if(!sessionFormateur){ // connexion restaurant sans compte formateur : critères seulement
+      const poids = n => '<span class="rz-coef">' + rzNumFmt(n) + ' pt' + (n > 1 ? 's' : '') + '</span>';
+      wrap.innerHTML = maGrilleForm.sections.map(s => '<div class="rz-sec"><div class="rz-sec-head"><h4>' + rzEsc(s.titre) + '</h4></div>'
+        + s.lignes.map(l => '<div class="rz-line"><div class="rz-line-txt">' + rzEsc(l.t) + '</div>' + poids(l.c) + '</div>').join('') + '</div>').join('');
+      return;
+    }
+    try{ await aeCharger(); } catch(e){ aeData = {}; }
+    aeChoisir(aePer);
   }
 
   let coutFormationLoadedOnce = false;
@@ -7846,6 +7923,23 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     fmStatBusy = false;
     fmStatFill();
   }
+  // ---- Auto-évaluation du formateur, vue du manager : bouton replié en bas de la fenêtre, chargé à l'ouverture ----
+  function aeBlocManager(nom, per){
+    return `<details class="fm-ae" data-nom="${rzEsc(nom)}" data-per="${per}" style="margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:8px 12px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--navy-2);">👁 Voir son auto-évaluation</summary><div class="fm-ae-body" style="margin-top:8px;"></div></details>`;
+  }
+  function aeVueManager(x, per, formCourante){
+    if(!x) return '<p class="certif-sub" style="margin:0;">Le formateur n\'a pas encore rempli son auto-évaluation pour cette période.</p>';
+    const rep = x.reponses || {};
+    const maj = '<p class="certif-sub" style="margin:0 0 8px;">Dernière modification : ' + rzEsc(aeMajFr(x.maj) || '—') + '</p>';
+    if(per.charAt(0) === 't'){
+      const form = rep._grille ? rzNormForm(rep._grille, 'formateur') : formCourante;
+      const lib = { OUI:'OUI', PARTIELLEMENT:'PARTIEL', NON:'NON' };
+      return maj + form.sections.map((s, si) => `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4></div>${s.lignes.map((l, li) => { const v = rep[si + '-' + li], c = rep['c' + si + '-' + li];
+        return `<div class="rz-line"><div class="rz-line-txt">${rzEsc(l.t)}${c ? `<div class="certif-sub" style="margin:2px 0 0;">« ${rzEsc(c)} »</div>` : ''}</div><span class="action-pill ${v === 'OUI' ? 'green' : (v === 'NON' ? 'red' : (v ? 'amber' : 'gray'))}">${v ? lib[v] : '—'}</span></div>`; }).join('')}</div>`).join('')
+        + (x.commentaire ? `<p style="font-size:13px;margin:10px 0 0;"><b>Son commentaire :</b> ${rzEsc(x.commentaire)}</p>` : '');
+    }
+    return maj + (AE_QUESTIONS[per] || []).map(([k, q]) => `<p style="margin:10px 0 2px;font-size:13px;font-weight:700;">${rzEsc(q)}</p><p style="margin:0;font-size:13px;white-space:pre-wrap;">${rzEsc(rep[k] || '—')}</p>`).join('');
+  }
   async function fmOpen(nom, per, ro){
     const arch = fmEstArch(fmAnnee);
     const d = await fmAppel({ sheet:'get_evaluation_formateur', nom, annee: fmAnnee, periode: per, archive: arch });
@@ -7917,10 +8011,18 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
       } }
     // Trimestre et bilan : les feedbacks sont affichés en rouge sous chaque ligne de la grille ; le résumé complet ne sert que pour l'évaluation annuelle.
     if(per === 'annuel') body = fbAnnuelHtml(g.nom, fmAnnee) + fmStatHint(g.nom, fmAnnee, per, '__all__') + body;
+    body += aeBlocManager(g.nom, per);
     body += `<div class="rz-total" id="fmTotal"></div><div class="modal-error" id="fmError" style="display:none;"></div>
       <div class="modal-actions"><button type="button" id="fmCancel" style="background:transparent;border:1px solid var(--line);color:var(--ink-soft);">${ro ? 'Fermer' : 'Annuler'}</button><button type="button" id="fmPdf" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">📄 Exporter en PDF</button><button type="button" id="fmCsv" style="background:transparent;border:1px solid var(--navy);color:var(--navy);">⬇️ Excel</button>${ro ? '<button type="button" id="fmEdit" style="background:var(--navy);border:none;color:#fff;">✏️ Modifier</button>' : '<button type="button" id="fmSave" style="background:var(--navy);border:none;color:#fff;">Enregistrer</button>'}</div>`;
     document.getElementById('rzGridContent').innerHTML = body;
     const M = rzGridModal;
+    M.querySelectorAll('details.fm-ae').forEach(dt => dt.addEventListener('toggle', async () => {
+      if(!dt.open || dt.dataset.ok) return; dt.dataset.ok = '1';
+      const box = dt.querySelector('.fm-ae-body'); box.textContent = 'Chargement…';
+      const d = await fmAppel({ sheet:'get_autoeval_formateur', nom: dt.dataset.nom, annee: fmAnnee });
+      if(!d){ delete dt.dataset.ok; box.textContent = ''; return; }
+      box.innerHTML = aeVueManager((d.autoevals || []).find(x => x.periode === dt.dataset.per), dt.dataset.per, form);
+    }));
     M.querySelectorAll('input[type=radio][data-k]').forEach(r => r.addEventListener('change', () => { rep[r.dataset.k] = r.value; fmRefresh(); }));
     M.querySelectorAll('input[type=radio][data-ap]').forEach(r => r.addEventListener('change', () => { rep['ap' + r.dataset.ap] = r.value; }));
     M.querySelectorAll('.fb-reprise').forEach(b => b.addEventListener('click', () => {
