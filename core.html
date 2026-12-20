@@ -4940,10 +4940,6 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   //  Il ne voit jamais l'évaluation du manager. Le site ne lui calcule aucun résumé : le bilan est un temps de réflexion.
   const AE_PERIODES = [['t1', '1er trimestre'], ['t2', '2e trimestre'], ['bilan', 'Bilan de juillet'], ['t3', '3e trimestre'], ['t4', '4e trimestre'], ['annuel', 'Évaluation annuelle']];
   const AE_OPTS = [['OUI', 'OUI'], ['PARTIELLEMENT', 'PARTIEL'], ['NON', 'NON']];
-  const AE_QUESTIONS = {
-    bilan: [['q1', 'De quoi suis-je le plus fier(e) sur ces 6 mois ?'], ['q2', 'Qu\'est-ce qui a été difficile, et pourquoi ?'], ['q3', 'Que veux-je améliorer d\'ici la fin de l\'année, et comment ?']],
-    annuel: [['q1', 'De quoi suis-je le plus fier(e) cette année ?'], ['q2', 'Qu\'est-ce qui a été difficile, et pourquoi ?'], ['q3', 'Qu\'est-ce que j\'ai appris, et qu\'est-ce qui a changé chez moi ?'], ['q4', 'Quels objectifs est-ce que je me fixe pour l\'année suivante ?'], ['q5', 'Quelle évolution ou quel développement personnel est-ce que je souhaite ?']]
-  };
   const aeMajFr = s => { const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); return m ? m[3] + '/' + m[2] + '/' + m[1] + ' à ' + m[4] + ':' + m[5] : ''; };
   let maGrilleForm = null, aeAnnee = String(new Date().getFullYear() - (new Date().getMonth() === 0 ? 1 : 0)), aePer = 't1', aeData = {}, aeRep = {}, aeCom = '', aeMsg = '';
   async function aeAppel(corps){
@@ -4970,16 +4966,14 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     const ta = (id, val, rows) => '<textarea id="' + id + '" rows="' + (rows || 3) + '" maxlength="2000" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:13px;padding:8px;border:1px solid var(--line);border-radius:8px;">' + rzEsc(val || '') + '</textarea>';
     const x = aeData[aePer];
     let corps;
-    if(aePer.charAt(0) === 't'){
-      corps = '<p class="certif-sub" style="margin:0 0 4px;">Pour chaque critère, réponds <b>OUI</b>, <b>PARTIEL</b> ou <b>NON</b> comme tu le ressens, et ajoute un commentaire si tu veux. Un critère qui vaut plus de points compte davantage.</p>'
+    {
+      const portee = aePer === 'bilan' ? '<p class="certif-sub" style="margin:0 0 6px;"><b>Ce bilan reprend les 2 premiers trimestres (T1 et T2) :</b> réponds en pensant à l\'ensemble de ces 6 mois.</p>' : (aePer === 'annuel' ? '<p class="certif-sub" style="margin:0 0 6px;"><b>Cette évaluation reprend l\'année entière (les 4 trimestres) :</b> réponds en pensant à toute l\'année.</p>' : '');
+      corps = portee + '<p class="certif-sub" style="margin:0 0 4px;">Pour chaque critère, réponds <b>OUI</b>, <b>PARTIEL</b> ou <b>NON</b> comme tu le ressens, et ajoute un commentaire si tu veux. Un critère qui vaut plus de points compte davantage.</p>'
         + form.sections.map((s, si) => '<div class="rz-sec"><div class="rz-sec-head"><h4>' + rzEsc(s.titre) + '</h4></div>'
           + s.lignes.map((l, li) => '<div class="rz-line"><div class="rz-line-txt">' + rzEsc(l.t) + ' ' + poids(l.c) + '</div><div class="rz-opts">'
             + AE_OPTS.map(([val, lab]) => '<label class="rz-opt rz-opt-' + (val === 'PARTIELLEMENT' ? 'E' : val) + '"><input type="radio" name="ae_' + si + '_' + li + '" value="' + val + '" data-ae="' + si + '-' + li + '"' + (aeRep[si + '-' + li] === val ? ' checked' : '') + '><span>' + lab + '</span></label>').join('')
             + '</div><input type="text" class="rz-line-com" data-aec="' + si + '-' + li + '" value="' + rzEsc(aeRep['c' + si + '-' + li] || '') + '" maxlength="300" placeholder="Commentaire"></div>').join('') + '</div>').join('')
-        + '<label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Mon commentaire sur ce trimestre' + ta('aeCom', aeCom, 3) + '</label>';
-    } else {
-      corps = '<p class="certif-sub" style="margin:0 0 4px;">Prends un moment pour réfléchir et écris avec tes mots. Le site ne te fait aucun résumé : ce temps est le tien.</p>'
-        + AE_QUESTIONS[aePer].map(([k, q]) => '<label style="display:block;font-size:13px;font-weight:700;margin-top:14px;">' + rzEsc(q) + ta('aeq_' + k, aeRep[k], 4) + '</label>').join('');
+        + '<label style="display:block;font-size:11.5px;font-weight:700;color:var(--ink-soft);margin-top:12px;">Mon commentaire' + ta('aeCom', aeCom, 3) + '</label>';
     }
     wrap.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">'
         + '<label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année <select id="aeAnnee" style="font:inherit;padding:4px 6px;">' + [Number(aeAnnee), Number(aeAnnee) - 1].map(y => '<option value="' + y + '"' + (String(y) === aeAnnee ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>'
@@ -4999,9 +4993,9 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
   }
   async function aeEnregistrer(){
     const err = document.getElementById('aeError'), btn = document.getElementById('aeSave'); err.style.display = 'none';
-    const a = aePer.charAt(0) === 't' ? Object.keys(aeRep).some(k => /^\d+-\d+$/.test(k) && aeRep[k]) || Object.keys(aeRep).some(k => /^c/.test(k) && aeRep[k]) || aeCom.trim() : Object.keys(aeRep).some(k => /^q\d$/.test(k) && String(aeRep[k] || '').trim());
+    const a = Object.keys(aeRep).some(k => /^\d+-\d+$/.test(k) && aeRep[k]) || Object.keys(aeRep).some(k => /^c/.test(k) && aeRep[k]) || aeCom.trim();
     if(!a){ err.textContent = 'Réponds à au moins une question avant d\'enregistrer.'; err.style.display = 'block'; return; }
-    const reponses = Object.assign({}, aeRep); if(aePer.charAt(0) === 't') reponses._grille = maGrilleForm;
+    const reponses = Object.assign({}, aeRep); reponses._grille = maGrilleForm;
     btn.disabled = true;
     try{
       const d = await aeAppel({ sheet:'save_autoeval_formateur', nom: sessionFormateur, annee: aeAnnee, periode: aePer, reponses, commentaire: aeCom });
@@ -7931,14 +7925,13 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
     if(!x) return '<p class="certif-sub" style="margin:0;">Le formateur n\'a pas encore rempli son auto-évaluation pour cette période.</p>';
     const rep = x.reponses || {};
     const maj = '<p class="certif-sub" style="margin:0 0 8px;">Dernière modification : ' + rzEsc(aeMajFr(x.maj) || '—') + '</p>';
-    if(per.charAt(0) === 't'){
+    {
       const form = rep._grille ? rzNormForm(rep._grille, 'formateur') : formCourante;
       const lib = { OUI:'OUI', PARTIELLEMENT:'PARTIEL', NON:'NON' };
       return maj + form.sections.map((s, si) => `<div class="rz-sec"><div class="rz-sec-head"><h4>${rzEsc(s.titre)}</h4></div>${s.lignes.map((l, li) => { const v = rep[si + '-' + li], c = rep['c' + si + '-' + li];
         return `<div class="rz-line"><div class="rz-line-txt">${rzEsc(l.t)}${c ? `<div class="certif-sub" style="margin:2px 0 0;">« ${rzEsc(c)} »</div>` : ''}</div><span class="action-pill ${v === 'OUI' ? 'green' : (v === 'NON' ? 'red' : (v ? 'amber' : 'gray'))}">${v ? lib[v] : '—'}</span></div>`; }).join('')}</div>`).join('')
         + (x.commentaire ? `<p style="font-size:13px;margin:10px 0 0;"><b>Son commentaire :</b> ${rzEsc(x.commentaire)}</p>` : '');
     }
-    return maj + (AE_QUESTIONS[per] || []).map(([k, q]) => `<p style="margin:10px 0 2px;font-size:13px;font-weight:700;">${rzEsc(q)}</p><p style="margin:0;font-size:13px;white-space:pre-wrap;">${rzEsc(rep[k] || '—')}</p>`).join('');
   }
   async function fmOpen(nom, per, ro){
     const arch = fmEstArch(fmAnnee);
