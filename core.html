@@ -8342,7 +8342,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         <p class="certif-sub">${suLegende}</p>
         <div class="su-duo"><div><h5 class="su-h5">✅ Points forts de notre formation</h5>${forts.length ? `<ul>${forts.map(q => li(q, 'bien noté')).join('')}</ul>` : '<p class="certif-sub">Pas encore de question à 80 % ou plus.</p>'}</div>
         <div><h5 class="su-h5">🎯 Axes d'amélioration</h5>${faibles.length ? `<ul>${faibles.map(q => li(q, 'à améliorer')).join('')}</ul>` : '<p class="certif-sub">Toutes les questions sont à 80 % ou plus.</p>'}</div></div>
-        ${suMenu([['📝 Détail par question', tabQ], ['📅 Suivis par mois, trimestre, an', tabM.tb], ['💬 Ce que disent les équipiers', tabC + debHtml]])}`}
+        ${suMenu([['📝 Détail par question', tabQ], ['💬 Ce que disent les équipiers', tabC + debHtml], ['📅 Suivis par mois, trimestre, an', tabM.tb]])}`}
       ${!B.recs.length ? debHtml : ''}` : ''}`;
     document.getElementById('suFilter').addEventListener('change', e => { suFilter = e.target.value; suRender(); });
     document.getElementById('suAnnee').addEventListener('change', async e => { suAnnee = e.target.value; suClassMois = -1; suDebrief = null; suRender(); suChargerDebrief(); });
