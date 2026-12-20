@@ -4996,7 +4996,7 @@ function initApp(appData, isGerant, fixedRestaurant, sessionPassword, sessionFor
         + ta('aeCom', aeCom, 3);
     }
     wrap.innerHTML = '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px;">'
-        + '<label style="font-size:12px;font-weight:700;color:var(--ink-soft);">Année : <select id="aeAnnee" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;">' + [Number(aeAnnee), Number(aeAnnee) - 1].map(y => '<option value="' + y + '"' + (String(y) === aeAnnee ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>'
+        + '<label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:var(--ink-soft);">Année : <select id="aeAnnee" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;">' + [Number(aeAnnee), Number(aeAnnee) - 1].map(y => '<option value="' + y + '"' + (String(y) === aeAnnee ? ' selected' : '') + '>' + y + '</option>').join('') + '</select></label>'
         + AE_PERIODES.map(([k, lab]) => '<button type="button" class="restriction-toggle-btn ae-per' + (k === aePer ? ' su-menu-on' : '') + '" data-per="' + k + '"' + (k === aePer ? ' style="border-color:var(--amber-dark);color:var(--amber-dark);"' : '') + '>' + lab + (aeData[k] ? ' ✓' : '') + '</button>').join('') + '</div>'
       + '<h4 style="margin:0 0 6px;">Mon auto-évaluation — ' + rzEsc(AE_PERIODES.find(p => p[0] === aePer)[1]) + ' ' + rzEsc(aeAnnee) + '</h4>'
       + corps
